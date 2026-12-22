@@ -4,6 +4,7 @@ import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { CreateCoffeeDto } from '../dist/modules/coffees/dto/create-coffee.dto.js';
 import { UpdateCoffeeDto } from '../dist/modules/coffees/dto/update-coffee.dto.js';
+import { ReviewCoffeeDto } from '../dist/modules/coffees/dto/review-coffee.dto.js';
 import { CreateRoasterDto } from '../dist/modules/roasters/dto/create-roaster.dto.js';
 import { UpdateRoasterDto } from '../dist/modules/roasters/dto/update-roaster.dto.js';
 import { CreateAttributeDto } from '../dist/modules/attributes/dto/create-attribute.dto.js';
@@ -178,6 +179,24 @@ describe('DTO Validation', () => {
       });
       const errors = await validate(dto);
       assert.ok(errors.some((e) => e.property === 'strength'));
+    });
+  });
+
+  describe('ReviewCoffeeDto', () => {
+    it('should validate VERIFIED and REJECTED statuses', async () => {
+      for (const reviewStatus of ['VERIFIED', 'REJECTED']) {
+        const dto = plainToInstance(ReviewCoffeeDto, { reviewStatus });
+        const errors = await validate(dto);
+        assert.strictEqual(errors.length, 0);
+      }
+    });
+
+    it('should reject DRAFT, PENDING_REVIEW, and unknown statuses', async () => {
+      for (const reviewStatus of ['DRAFT', 'PENDING_REVIEW', 'MERGED', 'INVALID']) {
+        const dto = plainToInstance(ReviewCoffeeDto, { reviewStatus });
+        const errors = await validate(dto);
+        assert.ok(errors.some((e) => e.property === 'reviewStatus'));
+      }
     });
   });
 });

@@ -1,8 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { GUARDS_METADATA } from '@nestjs/common/constants.js';
+import { Role } from '@brewquest/db';
 import { CoffeesController } from '../dist/modules/coffees/controllers/coffees.controller.js';
 import { AuthGuard } from '../dist/common/guards/auth.guard.js';
+import { RolesGuard } from '../dist/common/guards/roles.guard.js';
+import { ROLES_KEY } from '../dist/common/decorators/roles.decorator.js';
 import type { CoffeesService } from '../dist/modules/coffees/services/coffees.service.js';
 import type { AuthUser } from '../dist/lib/auth.js';
 
@@ -13,6 +16,7 @@ function createMockCoffeesService(overrides: Partial<CoffeesService> = {}): Coff
     findByRoaster: overrides.findByRoaster ?? (async () => []),
     findAttributes: overrides.findAttributes ?? (async () => []),
     create: overrides.create ?? (async () => ({} as never)),
+    review: overrides.review ?? (async () => ({} as never)),
   } as unknown as CoffeesService;
 }
 
@@ -134,6 +138,42 @@ describe('CoffeesController', () => {
       assert.deepStrictEqual(capturedDto, dto);
       assert.strictEqual(capturedUserId, 'user-456');
       assert.deepStrictEqual(result, mockCreated);
+    });
+  });
+
+  describe('review', () => {
+    it('should protect review endpoint with AuthGuard, RolesGuard, and Role.ADMIN', () => {
+      const guards = Reflect.getMetadata(GUARDS_METADATA, CoffeesController.prototype.review);
+      const roles = Reflect.getMetadata(ROLES_KEY, CoffeesController.prototype.review);
+      assert.ok(guards, 'Expected guards metadata on review');
+      assert.ok(guards.includes(AuthGuard), 'Expected AuthGuard on review');
+      assert.ok(guards.includes(RolesGuard), 'Expected RolesGuard on review');
+      assert.deepStrictEqual(roles, [Role.ADMIN]);
+    });
+
+    it('should delegate to coffeesService.review with coffeeId, dto, and admin user.id', async () => {
+      const mockReviewed = { id: 'c-1', name: 'Verified Coffee' };
+      let capturedId: string | null = null;
+      let capturedDto: unknown = null;
+      let capturedAdminId: string | null = null;
+
+      const service = createMockCoffeesService({
+        review: async (id, dto, adminId) => {
+          capturedId = id;
+          capturedDto = dto;
+          capturedAdminId = adminId;
+          return mockReviewed as never;
+        },
+      });
+      const controller = new CoffeesController(service);
+      const adminUser: AuthUser = { ...mockUser, id: 'admin-1', role: 'ADMIN' };
+      const dto = { reviewStatus: 'VERIFIED' as const };
+
+      const result = await controller.review('c-1', dto, adminUser);
+      assert.strictEqual(capturedId, 'c-1');
+      assert.deepStrictEqual(capturedDto, dto);
+      assert.strictEqual(capturedAdminId, 'admin-1');
+      assert.deepStrictEqual(result, mockReviewed);
     });
   });
 });

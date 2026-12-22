@@ -7,6 +7,7 @@ import {
 import { CoffeeReviewStatus, CoffeeSource, Prisma } from '@brewquest/db';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateCoffeeDto } from '../dto/create-coffee.dto';
+import { ReviewCoffeeDto } from '../dto/review-coffee.dto';
 
 export const publicCoffeeAttributeSelect = {
   coffeeId: true,
@@ -131,6 +132,34 @@ export class CoffeesService {
         source: CoffeeSource.COMMUNITY,
         reviewStatus: CoffeeReviewStatus.DRAFT,
         submittedByUserId: userId,
+      },
+      select: publicCoffeeSelect,
+    });
+  }
+
+  async review(coffeeId: string, dto: ReviewCoffeeDto, adminUserId: string) {
+    const coffee = await this.prisma.client.coffee.findUnique({
+      where: { id: coffeeId },
+      select: { id: true, source: true },
+    });
+
+    if (!coffee) {
+      throw new NotFoundException(`Coffee with ID '${coffeeId}' not found`);
+    }
+
+    if (coffee.source === CoffeeSource.USER_CUSTOM) {
+      throw new BadRequestException('USER_CUSTOM coffees cannot be reviewed for public catalog');
+    }
+
+    return this.prisma.client.coffee.update({
+      where: { id: coffeeId },
+      data: {
+        reviewStatus: dto.reviewStatus,
+        reviewedByAdminId: adminUserId,
+        reviewedAt: new Date(),
+        ...(dto.reviewNotes !== undefined
+          ? { reviewNotes: dto.reviewNotes.trim() || null }
+          : {}),
       },
       select: publicCoffeeSelect,
     });

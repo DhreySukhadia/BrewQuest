@@ -20,6 +20,11 @@ function createMockPrismaService(
       }) => Promise<unknown | null>;
       findUnique?: (args: { where: { id: string }; select?: unknown }) => Promise<unknown | null>;
       create?: (args: { data: Record<string, unknown>; select?: unknown }) => Promise<unknown>;
+      update?: (args: {
+        where: { id: string };
+        data: Record<string, unknown>;
+        select?: unknown;
+      }) => Promise<unknown>;
     };
     roaster?: {
       findUnique?: (args: { where: { id: string }; select?: unknown }) => Promise<unknown | null>;
@@ -46,6 +51,7 @@ function createMockPrismaService(
         findFirst: overrides.coffee?.findFirst ?? (async () => null),
         findUnique: overrides.coffee?.findUnique ?? (async () => null),
         create: overrides.coffee?.create ?? (async (args) => ({ id: 'c-new', ...args.data })),
+        update: overrides.coffee?.update ?? (async (args) => ({ id: args.where.id, ...args.data })),
       },
       roaster: {
         findUnique: overrides.roaster?.findUnique ?? (async () => null),
@@ -317,6 +323,74 @@ describe('CoffeesService', () => {
       assert.deepStrictEqual(capturedSelect, publicCoffeeSelect);
       assert.strictEqual(result.id, 'c-created-1');
       assert.strictEqual(result.name, 'Ethiopia Guji');
+    });
+  });
+
+  describe('review', () => {
+    it('throws NotFoundException when target coffee does not exist', async () => {
+      const service = new CoffeesService(
+        createMockPrismaService({
+          coffee: { findUnique: async () => null },
+        }),
+      );
+
+      await assert.rejects(
+        () => service.review('missing-coffee', { reviewStatus: CoffeeReviewStatus.VERIFIED }, 'admin-1'),
+        (err: unknown) => {
+          assert.ok(err instanceof NotFoundException);
+          assert.strictEqual(err.message, "Coffee with ID 'missing-coffee' not found");
+          return true;
+        },
+      );
+    });
+
+    it('throws BadRequestException when target coffee has source USER_CUSTOM', async () => {
+      const service = new CoffeesService(
+        createMockPrismaService({
+          coffee: {
+            findUnique: async () => ({ id: 'c-custom', source: CoffeeSource.USER_CUSTOM }),
+          },
+        }),
+      );
+
+      await assert.rejects(
+        () => service.review('c-custom', { reviewStatus: CoffeeReviewStatus.VERIFIED }, 'admin-1'),
+        (err: unknown) => {
+          assert.ok(err instanceof BadRequestException);
+          assert.strictEqual(err.message, 'USER_CUSTOM coffees cannot be reviewed for public catalog');
+          return true;
+        },
+      );
+    });
+
+    it('updates reviewStatus, reviewedByAdminId, and reviewedAt for COMMUNITY coffee', async () => {
+      let capturedData: Record<string, unknown> | null = null;
+      let capturedSelect: unknown = null;
+      const service = new CoffeesService(
+        createMockPrismaService({
+          coffee: {
+            findUnique: async () => ({ id: 'c-comm', source: CoffeeSource.COMMUNITY }),
+            update: async (args) => {
+              capturedData = args.data;
+              capturedSelect = args.select;
+              return { id: args.where.id, name: 'Community Coffee', source: CoffeeSource.COMMUNITY };
+            },
+          },
+        }),
+      );
+
+      const result = await service.review(
+        'c-comm',
+        { reviewStatus: CoffeeReviewStatus.VERIFIED, reviewNotes: '  Looks good  ' },
+        'admin-99',
+      );
+
+      assert.strictEqual(capturedData?.reviewStatus, CoffeeReviewStatus.VERIFIED);
+      assert.strictEqual(capturedData?.reviewedByAdminId, 'admin-99');
+      assert.ok(capturedData?.reviewedAt instanceof Date);
+      assert.strictEqual(capturedData?.reviewNotes, 'Looks good');
+      assert.deepStrictEqual(capturedSelect, publicCoffeeSelect);
+      assert.strictEqual(result.id, 'c-comm');
     });
   });
 });

@@ -41,6 +41,20 @@ describe('BETTER_AUTH_SECRET validation', () => {
     assert.strictEqual(getAuthSecret({ BETTER_AUTH_SECRET: secret }), secret);
   });
 
+  it('rejects the .env.example placeholder and obvious placeholder secrets', () => {
+    for (const placeholder of [
+      'brewquest_super_secret_key_change_me_in_production',
+      'replace-with-a-real-32-char-secret-value',
+      'dev-change-me-to-something-much-longer-123',
+      'example-secret-value-that-is-over-32-chars',
+    ]) {
+      assert.throws(
+        () => getAuthSecret({ BETTER_AUTH_SECRET: placeholder }),
+        /must not be a placeholder value/,
+      );
+    }
+  });
+
   it('auth.config fails fast instead of using a fallback', () => {
     const original = process.env.BETTER_AUTH_SECRET;
     const factory = ((authConfig as { default?: unknown }).default ?? authConfig) as () => {
