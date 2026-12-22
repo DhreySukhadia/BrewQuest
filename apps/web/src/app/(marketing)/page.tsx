@@ -1,15 +1,36 @@
 import type { Metadata } from 'next';
+import {
+  BeaniiSection,
+  BrewJournalSection,
+  CinematicHero,
+  CoffeeDiscoverySection,
+  CoffeeDnaSection,
+  CoffeePassportTeaser,
+  CoffeePersonasSection,
+  LandingCta,
+  LandingHero,
+  PhilosophySection,
+} from '@/features/landing/components';
 
 export const metadata: Metadata = {
-  title: 'BrewQuest - AI Coffee Recommendation Platform',
-  description: 'Discover your perfect coffee roast with AI recommendations.',
+  title: 'BrewQuest — Your next great coffee starts with curiosity',
+  description:
+    'BrewQuest learns your taste, remembers your brews, and helps you discover coffee in a more personal way.',
 };
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-[calc(100vh-8rem)] flex-col items-center justify-center p-8 text-center">
-      <h1 className="font-display text-foreground text-4xl font-bold">BrewQuest Landing Shell</h1>
-      <p className="text-muted-foreground mt-2">Public landing route architecture shell.</p>
-    </div>
+    <>
+      <CinematicHero />
+      <LandingHero />
+      <PhilosophySection />
+      <CoffeeDnaSection />
+      <CoffeeDiscoverySection />
+      <BrewJournalSection />
+      <BeaniiSection />
+      <CoffeePersonasSection />
+      <CoffeePassportTeaser />
+      <LandingCta />
+    </>
   );
 }

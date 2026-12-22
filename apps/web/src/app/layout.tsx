@@ -1,15 +1,17 @@
 import type { Metadata } from 'next';
-import { Plus_Jakarta_Sans, Outfit } from 'next/font/google';
+import { EB_Garamond, Hanken_Grotesk } from 'next/font/google';
 import './globals.css';
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+// Stitch typography: Hanken Grotesk for interface text, EB Garamond for editorial display.
+const hankenGrotesk = Hanken_Grotesk({
   subsets: ['latin'],
   variable: '--font-sans',
   display: 'swap',
 });
 
-const outfit = Outfit({
+const ebGaramond = EB_Garamond({
   subsets: ['latin'],
+  style: ['normal', 'italic'],
   variable: '--font-display',
   display: 'swap',
 });
@@ -28,7 +30,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} ${outfit.variable}`}
+      className={`${hankenGrotesk.variable} ${ebGaramond.variable}`}
       suppressHydrationWarning
     >
       <body className="bg-background text-foreground min-h-screen font-sans antialiased">

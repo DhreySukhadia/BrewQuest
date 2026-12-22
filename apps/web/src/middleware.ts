@@ -9,6 +9,8 @@ const PUBLIC_ROUTES = [
   '/register',
   '/forgot-password',
   '/reset-password',
+  // Better Auth's verification link lands here, possibly in a browser that isn't signed in.
+  '/verify-email',
   '/privacy',
   '/terms',
 ];

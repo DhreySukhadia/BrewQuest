@@ -1,11 +1,11 @@
 'use client';
 
 import React from 'react';
-import { cn } from '@/lib/utils';
+import { buttonVariants, type ButtonSize, type ButtonVariant } from './button-variants';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'caramel';
-  size?: 'sm' | 'md' | 'lg';
+  variant?: ButtonVariant;
+  size?: ButtonSize;
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
@@ -26,29 +26,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) => {
-    const baseStyles =
-      'inline-flex items-center justify-center font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] select-none';
-
-    const variants = {
-      primary: 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm shadow-primary/20',
-      secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-      outline:
-        'border border-border bg-background text-foreground hover:bg-muted hover:text-foreground',
-      ghost: 'text-foreground hover:bg-muted hover:text-foreground',
-      caramel: 'bg-accent text-accent-foreground hover:bg-accent/90 shadow-sm shadow-accent/20',
-    };
-
-    const sizes = {
-      sm: 'h-8 px-3 text-xs rounded-md gap-1.5',
-      md: 'h-10 px-4 text-sm rounded-lg gap-2',
-      lg: 'h-12 px-6 text-base rounded-lg gap-2.5',
-    };
-
     return (
       <button
         ref={ref}
         disabled={disabled || isLoading}
-        className={cn(baseStyles, variants[variant], sizes[size], className)}
+        className={buttonVariants({ variant, size, className })}
         {...props}
       >
         {isLoading ? (

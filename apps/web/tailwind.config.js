@@ -23,6 +23,7 @@ module.exports = {
         primary: {
           DEFAULT: 'hsl(var(--primary) / <alpha-value>)',
           foreground: 'hsl(var(--primary-foreground) / <alpha-value>)',
+          container: 'hsl(var(--primary-container) / <alpha-value>)',
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary) / <alpha-value>)',
@@ -35,7 +36,9 @@ module.exports = {
         accent: {
           DEFAULT: 'hsl(var(--accent) / <alpha-value>)',
           foreground: 'hsl(var(--accent-foreground) / <alpha-value>)',
+          container: 'hsl(var(--accent-container) / <alpha-value>)',
         },
+        outline: 'hsl(var(--outline) / <alpha-value>)',
         destructive: {
           DEFAULT: 'hsl(var(--destructive) / <alpha-value>)',
           foreground: 'hsl(var(--destructive-foreground) / <alpha-value>)',
@@ -62,12 +65,50 @@ module.exports = {
         caramel: 'hsl(var(--coffee-caramel) / <alpha-value>)',
         roast: 'hsl(var(--coffee-roast) / <alpha-value>)',
         cream: 'hsl(var(--coffee-cream) / <alpha-value>)',
+        parchment: 'hsl(var(--coffee-parchment) / <alpha-value>)',
+        'coffee-brown': 'hsl(var(--coffee-brown) / <alpha-value>)',
       },
       fontFamily: {
-        sans: ['var(--font-sans)', 'Plus Jakarta Sans', 'sans-serif'],
-        display: ['var(--font-display)', 'Outfit', 'sans-serif'],
+        sans: ['var(--font-sans)', 'Hanken Grotesk', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'EB Garamond', 'Georgia', 'serif'],
       },
       fontSize: {
+        // Stitch editorial type scale (named tokens alongside the default scale)
+        display: ['3.5rem', { lineHeight: '4rem', letterSpacing: '-0.02em', fontWeight: '400' }],
+        'display-mobile': [
+          '2.375rem',
+          { lineHeight: '2.75rem', letterSpacing: '-0.01em', fontWeight: '400' },
+        ],
+        'headline-lg': [
+          '2.5rem',
+          { lineHeight: '3rem', letterSpacing: '-0.015em', fontWeight: '400' },
+        ],
+        'headline-lg-mobile': [
+          '1.75rem',
+          { lineHeight: '2.25rem', letterSpacing: '-0.01em', fontWeight: '400' },
+        ],
+        'headline-md': [
+          '1.75rem',
+          { lineHeight: '2.25rem', letterSpacing: '-0.01em', fontWeight: '500' },
+        ],
+        'headline-sm': ['1.375rem', { lineHeight: '1.875rem', fontWeight: '500' }],
+        'title-lg': [
+          '1.125rem',
+          { lineHeight: '1.625rem', letterSpacing: '-0.01em', fontWeight: '600' },
+        ],
+        'title-md': ['1rem', { lineHeight: '1.5rem', fontWeight: '600' }],
+        'body-lg': ['1.0625rem', { lineHeight: '1.75rem', letterSpacing: '0.005em' }],
+        'body-md': ['0.9375rem', { lineHeight: '1.5rem', letterSpacing: '0.01em' }],
+        'body-sm': ['0.8125rem', { lineHeight: '1.25rem', letterSpacing: '0.015em' }],
+        'label-lg': ['0.75rem', { lineHeight: '1rem', letterSpacing: '0.08em', fontWeight: '600' }],
+        'label-md': [
+          '0.6875rem',
+          { lineHeight: '0.875rem', letterSpacing: '0.1em', fontWeight: '500' },
+        ],
+        'label-sm': [
+          '0.625rem',
+          { lineHeight: '0.75rem', letterSpacing: '0.12em', fontWeight: '600' },
+        ],
         xs: ['0.75rem', { lineHeight: '1rem' }],
         sm: ['0.875rem', { lineHeight: '1.25rem' }],
         base: ['1rem', { lineHeight: '1.5rem' }],
@@ -87,6 +128,9 @@ module.exports = {
       boxShadow: {
         coffee: '0 10px 30px -10px rgba(126, 63, 31, 0.15)',
         glow: '0 0 25px 2px rgba(220, 136, 25, 0.25)',
+        // Stitch elevation levels 2 (hover/floating) and 3 (overlays)
+        raised: '0 8px 24px -4px rgba(43, 29, 20, 0.06), 0 2px 6px -1px rgba(43, 29, 20, 0.04)',
+        overlay: '0 24px 48px -12px rgba(43, 29, 20, 0.12), 0 4px 12px -2px rgba(43, 29, 20, 0.05)',
       },
       spacing: {
         18: '4.5rem',

@@ -1,0 +1,631 @@
+/*
+ * Cinematic landing intro.
+ *
+ * Brand colours are pinned here as literal values on purpose: the global colour tokens are
+ * redefined for dark mode, but this scene must stay espresso-dark in every theme.
+ *
+ * Runtime custom properties (written by HeroController, never by React state):
+ *   --p        scroll progress through the hero, 0–1
+ *   --gx/--gy  smoothed pointer offset for the ambient glow, -1–1
+ *
+ * Entrance: elements marked [data-enter] are hidden while [data-state='idle'] (server render, under
+ * the startup overlay) and animate in once [data-state='play'] is set. [data-state='static'] is
+ * the reduced-motion / already-played view: everything simply visible.
+ */
+
+.hero {
+  --espresso: #2b1d14;
+  --brown: #5a3924;
+  --caramel: #b88646;
+  --beige: #f7f1ea;
+  --cream: #efe5d8;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --p: 0;
+  --gx: 0;
+  --gy: 0;
+
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: max(36rem, calc(100vh - 5rem));
+  min-height: max(36rem, calc(100svh - 5rem));
+  background-color: var(--espresso);
+  color: var(--cream);
+  font-family: var(--font-brand-sans), system-ui, sans-serif;
+}
+
+/* Soft vignette: keeps the edges deep so the lit machine reads as the subject. */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 70% 60%, transparent 35%, rgb(12 7 4 / 0.55) 100%),
+    linear-gradient(to bottom, rgb(12 7 4 / 0.35), transparent 30%);
+}
+
+.inner {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 2.25rem;
+  min-height: inherit;
+  max-width: 88rem;
+  margin-inline: auto;
+  padding: 2.75rem 1.25rem 0;
+}
+
+@media (min-width: 768px) {
+  .inner {
+    gap: 2.5rem;
+    padding: 4rem 3rem 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .inner {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: 1fr;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 0 3rem;
+  }
+}
+
+/* ------------------------------------------------------------------ Content */
+
+.contentScroll {
+  position: relative;
+  z-index: 2;
+  opacity: calc(1 - var(--p) * 1.6);
+  transform: translate3d(0, calc(var(--p) * -3rem), 0);
+}
+
+.content {
+  max-width: 34rem;
+}
+
+@media (min-width: 1024px) {
+  .content {
+    padding-block: 3rem;
+  }
+}
+
+.overline {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--caramel);
+}
+
+.overline::before {
+  content: '';
+  width: 2rem;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.7;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-brand-display), Georgia, serif;
+  font-weight: 380;
+  font-size: clamp(2.75rem, 1.4rem + 4.6vw, 5.5rem);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  color: var(--beige);
+}
+
+/* Each line is a mask; its inner span slides up into view. Padding keeps descenders and the
+   italic overhang from being clipped. */
+.line {
+  display: block;
+  overflow: hidden;
+  padding: 0 0.12em 0.1em 0;
+  margin-bottom: -0.1em;
+}
+
+.lineInner {
+  display: block;
+}
+
+.accent {
+  font-style: italic;
+  color: var(--caramel);
+}
+
+.copy {
+  max-width: 26rem;
+  margin: 1.75rem 0 0;
+  font-size: clamp(1rem, 0.94rem + 0.3vw, 1.1875rem);
+  font-weight: 500;
+  line-height: 1.6;
+  color: rgb(239 229 216 / 0.78);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem 2rem;
+  margin-top: 2.25rem;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 3.25rem;
+  padding: 0 1.75rem;
+  border-radius: 0.375rem;
+  background-color: var(--cream);
+  color: var(--espresso);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  box-shadow: 0 0 0 1px rgb(184 134 70 / 0);
+  transition:
+    transform 260ms var(--ease-out),
+    box-shadow 260ms var(--ease-out),
+    background-color 260ms ease;
+}
+
+.ctaArrow {
+  transition: transform 260ms var(--ease-out);
+}
+
+.cta:hover {
+  background-color: var(--beige);
+  transform: translate3d(0, -2px, 0);
+  box-shadow:
+    0 0 0 1px rgb(184 134 70 / 0.7),
+    0 14px 32px -12px rgb(184 134 70 / 0.55);
+}
+
+.cta:hover .ctaArrow {
+  transform: translate3d(4px, 0, 0);
+}
+
+.cta:active {
+  transform: translate3d(0, 0, 0);
+}
+
+.cta:focus-visible,
+.cue:focus-visible {
+  outline: 2px solid var(--caramel);
+  outline-offset: 4px;
+}
+
+.cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(239 229 216 / 0.7);
+  text-decoration: none;
+  transition: color 200ms ease;
+}
+
+.cue:hover {
+  color: var(--cream);
+}
+
+/* A thin rail with a caramel bead travelling down it. */
+.cueRail {
+  position: relative;
+  width: 1px;
+  height: 2.25rem;
+  overflow: hidden;
+  background: rgb(239 229 216 / 0.22);
+}
+
+.cueRail::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 40%;
+  background: var(--caramel);
+  transform: translate3d(0, -100%, 0);
+}
+
+/* ------------------------------------------------------------------ Scene */
+
+.stage {
+  position: relative;
+  z-index: 1;
+  align-self: end;
+  /* Phones and tablets: recomposed as a close-up rather than a shrunken desktop scene. The frame
+     runs edge to edge and centres on the group head, cup and drip tray; the top of the machine
+     fades into the dark. --mw is the machine's width relative to the frame. */
+  --mw: 175%;
+  height: min(85vw, 22rem);
+  margin: 0 -1.25rem 1rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 32%);
+  mask-image: linear-gradient(to bottom, transparent, #000 32%);
+}
+
+/* Anchor the machine to the frame's bottom, centred on the cup (56% across the machine). */
+.stage > .parallax {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - var(--mw) * 0.56);
+  width: var(--mw);
+}
+
+@media (min-width: 768px) {
+  .stage {
+    --mw: 110%;
+    height: min(60vw, 30rem);
+    margin: 0 -3rem 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stage {
+    justify-self: end;
+    /* As wide as the column allows, but never so tall that it crowds the viewport height. */
+    width: min(100%, calc((100vh - 10rem) * 1.2));
+    width: min(100%, calc((100svh - 10rem) * 1.2));
+    height: auto;
+    margin: 0 -1.5rem 2rem 0;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .stage > .parallax {
+    position: relative;
+    left: auto;
+    width: auto;
+  }
+}
+
+/* Ambient light behind the machine; follows the pointer a little and dims on scroll. */
+.glowFade {
+  position: absolute;
+  inset: -25% -20% -10% -25%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: calc(1 - var(--p) * 0.85);
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      closest-side at 46% 52%,
+      rgb(184 134 70 / 0.34),
+      rgb(184 134 70 / 0.1) 55%,
+      transparent
+    ),
+    radial-gradient(closest-side at 50% 88%, rgb(90 57 36 / 0.55), transparent 70%);
+  transform: translate3d(calc(var(--gx) * 1.5rem), calc(var(--gy) * 1rem), 0);
+}
+
+.parallax {
+  transform: translate3d(0, calc(var(--p) * -6%), 0) scale(calc(1 - var(--p) * 0.05));
+  transform-origin: 50% 100%;
+}
+
+/* Sized by the machine image (1374 × 1145); every scene layer is positioned in % of it. */
+.machineBox {
+  position: relative;
+}
+
+.machineImage {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The counter the machine stands on: a hairline at the feet, with a faint warm reflection. */
+.surface {
+  position: absolute;
+  left: -60vw;
+  right: -60vw;
+  bottom: 2.6%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    transparent,
+    rgb(184 134 70 / 0.28) 35%,
+    rgb(184 134 70 / 0.28) 65%,
+    transparent
+  );
+}
+
+.surface::after {
+  content: '';
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  top: 1px;
+  height: 3rem;
+  background: radial-gradient(closest-side at 50% 0, rgb(184 134 70 / 0.12), transparent);
+}
+
+.machineShadow {
+  position: absolute;
+  left: 2%;
+  right: 30%;
+  bottom: 0.5%;
+  height: 5%;
+  border-radius: 50%;
+  background: rgb(8 4 2 / 0.6);
+  filter: blur(14px);
+}
+
+/* Cup on the drip tray, directly under the spouts (positions measured on the source images). */
+.cup {
+  position: absolute;
+  left: 34.32%;
+  top: 56.94%;
+  width: 46.5%;
+}
+
+.cupImage {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cupShadow {
+  position: absolute;
+  left: 23%;
+  width: 46%;
+  top: 88%;
+  height: 8%;
+  border-radius: 50%;
+  background: rgb(8 4 2 / 0.55);
+  filter: blur(6px);
+}
+
+/* Steam rising from the cup. Each wisp is its own element so only transform/opacity animate. */
+.steam {
+  position: absolute;
+  left: 49.5%;
+  top: 44%;
+  width: 12%;
+  height: 22%;
+  pointer-events: none;
+  filter: blur(3px);
+}
+
+.wisp {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.wisp svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wisp path {
+  fill: none;
+  stroke: rgb(239 229 216 / 0.6);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+/* Small editorial detail, desktop and tablet only. */
+.caption {
+  position: absolute;
+  top: 3%;
+  right: 4%;
+  display: none;
+  text-align: right;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  line-height: 1.8;
+  text-transform: uppercase;
+  color: rgb(239 229 216 / 0.5);
+}
+
+.caption strong {
+  display: block;
+  font-weight: 600;
+  color: var(--caramel);
+}
+
+@media (min-width: 768px) {
+  .caption {
+    display: block;
+  }
+}
+
+@media (max-width: 767px) {
+  .wisp:nth-child(3) {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ Entrance */
+
+.hero[data-state='idle'] [data-enter] {
+  opacity: 0;
+}
+
+.hero[data-state='idle'] .lineInner {
+  transform: translate3d(0, 105%, 0);
+}
+
+.hero[data-state='play'] .glowFade > .glow {
+  animation: fadeIn 1400ms ease both;
+}
+
+.hero[data-state='play'] .machineEnter {
+  animation: rise 1100ms var(--ease-out) 100ms both;
+}
+
+.hero[data-state='play'] .surface,
+.hero[data-state='play'] .caption {
+  animation: fadeIn 900ms ease 400ms both;
+}
+
+.hero[data-state='play'] .cup {
+  animation: settle 750ms cubic-bezier(0.33, 1, 0.68, 1) 550ms both;
+}
+
+.hero[data-state='play'] .overline {
+  animation: fadeUp 700ms var(--ease-out) 550ms both;
+}
+
+.hero[data-state='play'] .line:nth-child(1) .lineInner {
+  animation: lineUp 900ms var(--ease-out) 700ms both;
+}
+
+.hero[data-state='play'] .line:nth-child(2) .lineInner {
+  animation: lineUp 900ms var(--ease-out) 830ms both;
+}
+
+.hero[data-state='play'] .copy {
+  animation: fadeUp 800ms var(--ease-out) 1050ms both;
+}
+
+.hero[data-state='play'] .actions {
+  animation: fadeUp 800ms var(--ease-out) 1200ms both;
+}
+
+/* Ambient loops run whenever the scene is visible (also after a client-side return to the page,
+   when the entrance itself is skipped); reduced motion turns them off below. */
+.hero:not([data-state='idle']) .wisp {
+  animation: wisp 4.4s ease-out calc(1400ms + var(--d, 0ms)) infinite;
+}
+
+.hero:not([data-state='idle']) .cueRail::after {
+  animation: cue 2.4s var(--ease-out) 2s infinite;
+}
+
+/* Off-screen: stop the loops. */
+.hero[data-visible='false'] .wisp,
+.hero[data-visible='false'] .cueRail::after {
+  animation-play-state: paused;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 1.5rem, 0) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A short drop onto the tray with a barely-there settle. */
+@keyframes settle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -0.9rem, 0);
+  }
+  55% {
+    opacity: 1;
+  }
+  75% {
+    transform: translate3d(0, 0.06rem, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.75rem, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lineUp {
+  from {
+    transform: translate3d(0, 105%, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes wisp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18%, 0) scaleY(0.8);
+  }
+  25% {
+    opacity: 0.75;
+  }
+  65% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift, 0), -22%, 0) scaleY(1.15);
+  }
+}
+
+@keyframes cue {
+  from {
+    transform: translate3d(0, -100%, 0);
+  }
+  to {
+    transform: translate3d(0, 250%, 0);
+  }
+}
+
+/* Reduced motion: a still, complete composition — no entrance, loops, parallax or pointer light. */
+@media (prefers-reduced-motion: reduce) {
+  .hero [data-enter],
+  .hero .lineInner,
+  .hero .glow,
+  .hero .wisp,
+  .hero .cueRail::after {
+    animation: none !important;
+  }
+
+  .hero .contentScroll,
+  .hero .parallax,
+  .hero .glow {
+    transform: none;
+  }
+
+  .hero .contentScroll,
+  .hero .glowFade {
+    opacity: 1;
+  }
+}
