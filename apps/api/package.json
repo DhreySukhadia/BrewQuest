@@ -10,7 +10,7 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
-    "test": "nest build && node --test test/**/*.spec.ts"
+    "test": "nest build && node --import ./test/setup-env.ts --test test/**/*.spec.ts"
   },
   "dependencies": {
     "@brewquest/db": "workspace:*",

@@ -1,7 +1,9 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { prisma } from '@brewquest/db';
+import { getAuthSecret } from '../config/auth-secret';
 import {
+  assertCanStartSession,
   hasProfileFields,
   mapGoogleProfileToUser,
   prepareNewUser,
@@ -37,6 +39,10 @@ export const auth = betterAuth({
       : {},
   user: {
     additionalFields: userAdditionalFields,
+  },
+  account: {
+    // Google access/refresh tokens are encrypted at rest with BETTER_AUTH_SECRET.
+    encryptOAuthTokens: true,
   },
   databaseHooks: {
     user: {
@@ -77,6 +83,13 @@ export const auth = betterAuth({
     },
     session: {
       create: {
+        // Runs for every sign-in path, so SUSPENDED/DELETED users never obtain a session.
+        // Uses Better Auth's adapter (not prisma) so a user created earlier in the same
+        // transaction, as during signup, is visible here.
+        before: async (session, ctx) => {
+          const user = await ctx?.context.internalAdapter.findUserById(session.userId);
+          assertCanStartSession(user);
+        },
         // A new session means a successful sign-in (signup auto sign-in, email login, OAuth).
         // get-session refreshes update an existing session and do not run this hook.
         after: async (session, ctx) => {
@@ -89,7 +102,7 @@ export const auth = betterAuth({
       },
     },
   },
-  secret: process.env.BETTER_AUTH_SECRET || 'fallback_secret_for_development',
+  secret: getAuthSecret(),
   baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:3000',
 });
 

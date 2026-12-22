@@ -1,6 +1,7 @@
 import { registerAs } from '@nestjs/config';
+import { getAuthSecret } from './auth-secret';
 
 export default registerAs('auth', () => ({
-  secret: process.env.BETTER_AUTH_SECRET || 'fallback_secret',
+  secret: getAuthSecret(),
   baseUrl: process.env.BETTER_AUTH_URL || 'http://localhost:3000',
 }));

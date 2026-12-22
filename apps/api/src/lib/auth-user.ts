@@ -209,3 +209,13 @@ export async function prepareUpdatedUser(
 
   return result;
 }
+
+/** Rejects a new session unless the user exists and their account is ACTIVE. */
+export function assertCanStartSession(user: object | null | undefined): void {
+  if (!user || !('status' in user) || user.status !== 'ACTIVE') {
+    throw new APIError('FORBIDDEN', {
+      code: 'ACCOUNT_NOT_ACTIVE',
+      message: 'Account is not active',
+    });
+  }
+}

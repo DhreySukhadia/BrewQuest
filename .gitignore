@@ -50,6 +50,9 @@ packages/db/generated
 packages/db/prisma/*.db
 packages/db/prisma/*.db-journal
 
+# TypeScript incremental builds
+*.tsbuildinfo
+
 # Turbo / Caches
 .turbo
 .cache
