@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: brewquest-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: brewquest
+      POSTGRES_PASSWORD: brewquest_dev_password
+      POSTGRES_DB: brewquest
+    ports:
+      - '127.0.0.1:5434:5432'
+    volumes:
+      - brewquest_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U brewquest -d brewquest']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  brewquest_pgdata:

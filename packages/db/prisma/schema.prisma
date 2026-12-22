@@ -28,7 +28,7 @@ enum AccountStatus {
 
 enum ExperienceTier {
   BEGINNER
-  INTERMEDIATE
+  INSTANT_LOVER
   EXPLORER
   ENTHUSIAST
 }
@@ -93,6 +93,7 @@ model Account {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([providerId, accountId])
   @@map("account")
 }
 
@@ -104,6 +105,7 @@ model Verification {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
+  @@index([identifier])
   @@map("verification")
 }
 
@@ -152,7 +154,7 @@ enum CoffeeReviewStatus {
 
 model Roaster {
   id        String   @id @default(cuid())
-  name      String
+  name      String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -200,6 +202,9 @@ model Coffee {
 
   coffeeAttributes CoffeeAttribute[]
 
+  @@index([roasterId])
+  @@index([reviewStatus, source])
+  @@index([submittedByUserId])
   @@map("coffee")
 }
 

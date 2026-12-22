@@ -44,7 +44,7 @@ export const userAdditionalFields = {
     defaultValue: 'ACTIVE',
   },
   experienceTier: {
-    type: ['BEGINNER', 'INTERMEDIATE', 'EXPLORER', 'ENTHUSIAST'],
+    type: ['BEGINNER', 'INSTANT_LOVER', 'EXPLORER', 'ENTHUSIAST'],
     required: false,
     input: false,
     defaultValue: 'BEGINNER',
