@@ -4,59 +4,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CoffeeReviewStatus, CoffeeSource, Prisma } from '@brewquest/db';
+import { CoffeeReviewStatus, CoffeeSource, Prisma, refreshCoffeeSearchText } from '@brewquest/db';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CreateCoffeeDto } from '../dto/create-coffee.dto';
 import { ReviewCoffeeDto } from '../dto/review-coffee.dto';
+import { replaceCoffeeAttributes } from '../coffee-attributes';
+import {
+  coffeeWithAttributesSelect,
+  publicCoffeeAttributeSelect,
+  publicCoffeeSelect,
+  publicCoffeeWhere,
+  toCoffeeWithAttributes,
+} from '../coffee-queries';
 
-export const publicCoffeeAttributeSelect = {
-  coffeeId: true,
-  attributeId: true,
-  strength: true,
-  createdAt: true,
-  attribute: {
-    select: {
-      id: true,
-      name: true,
-      category: true,
-      description: true,
-    },
-  },
-} as const;
-
-export const publicCoffeeSelect = {
-  id: true,
-  name: true,
-  roasterId: true,
-  roaster: {
-    select: {
-      id: true,
-      name: true,
-    },
-  },
-  origin: true,
-  region: true,
-  farm: true,
-  altitude: true,
-  variety: true,
-  processing: true,
-  roast: true,
-  source: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
-
-/**
- * Coffees eligible for public discovery: reviewed, shared-catalog records only.
- * - reviewStatus VERIFIED: DRAFT / PENDING_REVIEW are unreviewed, REJECTED was declined, and
- *   MERGED is a duplicate whose canonical record is listed instead.
- * - source OFFICIAL or COMMUNITY: USER_CUSTOM coffees are personal entries, not catalog records.
- * Owner access to non-public coffees (e.g. for journaling) is a separate, future query path.
- */
-export const publicCoffeeWhere = {
-  reviewStatus: CoffeeReviewStatus.VERIFIED,
-  source: { in: [CoffeeSource.OFFICIAL, CoffeeSource.COMMUNITY] },
-} satisfies Prisma.CoffeeWhereInput;
+export { publicCoffeeAttributeSelect, publicCoffeeSelect, publicCoffeeWhere };
 
 @Injectable()
 export class CoffeesService {
@@ -118,29 +79,32 @@ export class CoffeesService {
       }
     }
 
-    return this.prisma.client.coffee.create({
-      data: {
-        name: trimmedName,
-        roasterId: dto.roasterId || null,
-        origin: dto.origin?.trim() || null,
-        region: dto.region?.trim() || null,
-        farm: dto.farm?.trim() || null,
-        altitude: dto.altitude?.trim() || null,
-        variety: dto.variety?.trim() || null,
-        processing: dto.processing?.trim() || null,
-        roast: dto.roast?.trim() || null,
-        source: CoffeeSource.COMMUNITY,
-        reviewStatus: CoffeeReviewStatus.DRAFT,
-        submittedByUserId: userId,
-      },
-      select: publicCoffeeSelect,
+    const data = {
+      name: trimmedName,
+      roasterId: dto.roasterId || null,
+      origin: dto.origin?.trim() || null,
+      region: dto.region?.trim() || null,
+      farm: dto.farm?.trim() || null,
+      altitude: dto.altitude?.trim() || null,
+      variety: dto.variety?.trim() || null,
+      processing: dto.processing?.trim() || null,
+      roast: dto.roast?.trim() || null,
+      source: CoffeeSource.COMMUNITY,
+      reviewStatus: CoffeeReviewStatus.DRAFT,
+      submittedByUserId: userId,
+    };
+
+    return this.prisma.client.$transaction(async (tx) => {
+      const { id } = await tx.coffee.create({ data, select: { id: true } });
+      await refreshCoffeeSearchText(tx, id);
+      return tx.coffee.findUniqueOrThrow({ where: { id }, select: publicCoffeeSelect });
     });
   }
 
   async review(coffeeId: string, dto: ReviewCoffeeDto, adminUserId: string) {
     const coffee = await this.prisma.client.coffee.findUnique({
       where: { id: coffeeId },
-      select: { id: true, source: true },
+      select: { id: true, source: true, format: true },
     });
 
     if (!coffee) {
@@ -151,17 +115,35 @@ export class CoffeesService {
       throw new BadRequestException('USER_CUSTOM coffees cannot be reviewed for public catalog');
     }
 
-    return this.prisma.client.coffee.update({
-      where: { id: coffeeId },
-      data: {
-        reviewStatus: dto.reviewStatus,
-        reviewedByAdminId: adminUserId,
-        reviewedAt: new Date(),
-        ...(dto.reviewNotes !== undefined
-          ? { reviewNotes: dto.reviewNotes.trim() || null }
-          : {}),
-      },
-      select: publicCoffeeSelect,
+    if (dto.reviewStatus === CoffeeReviewStatus.VERIFIED && !(dto.format ?? coffee.format)) {
+      throw new BadRequestException('format is required before a coffee can be VERIFIED');
+    }
+
+    return this.prisma.client.$transaction(async (tx) => {
+      await tx.coffee.update({
+        where: { id: coffeeId },
+        data: {
+          reviewStatus: dto.reviewStatus,
+          reviewedByAdminId: adminUserId,
+          reviewedAt: new Date(),
+          ...(dto.reviewNotes !== undefined
+            ? { reviewNotes: dto.reviewNotes?.trim() || null }
+            : {}),
+          ...(dto.format !== undefined ? { format: dto.format } : {}),
+        },
+        select: { id: true },
+      });
+      if (dto.attributes) {
+        await replaceCoffeeAttributes(tx, coffeeId, dto.attributes);
+      }
+      await refreshCoffeeSearchText(tx, coffeeId);
+
+      return toCoffeeWithAttributes(
+        await tx.coffee.findUniqueOrThrow({
+          where: { id: coffeeId },
+          select: coffeeWithAttributesSelect,
+        }),
+      );
     });
   }
 
@@ -219,13 +201,17 @@ export class CoffeesService {
     }
 
     try {
-      return await this.prisma.client.coffeeAttribute.create({
-        data: {
-          coffeeId,
-          attributeId,
-          strength: strength !== undefined ? strength : null,
-        },
-        select: publicCoffeeAttributeSelect,
+      return await this.prisma.client.$transaction(async (tx) => {
+        const created = await tx.coffeeAttribute.create({
+          data: {
+            coffeeId,
+            attributeId,
+            strength: strength !== undefined ? strength : null,
+          },
+          select: publicCoffeeAttributeSelect,
+        });
+        await refreshCoffeeSearchText(tx, coffeeId);
+        return created;
       });
     } catch (error) {
       // The composite primary key and foreign keys stay authoritative when a concurrent request
@@ -261,13 +247,17 @@ export class CoffeesService {
     }
 
     try {
-      return await this.prisma.client.coffeeAttribute.delete({
-        where: {
-          coffeeId_attributeId: {
-            coffeeId,
-            attributeId,
+      return await this.prisma.client.$transaction(async (tx) => {
+        const deleted = await tx.coffeeAttribute.delete({
+          where: {
+            coffeeId_attributeId: {
+              coffeeId,
+              attributeId,
+            },
           },
-        },
+        });
+        await refreshCoffeeSearchText(tx, coffeeId);
+        return deleted;
       });
     } catch (error) {
       // Deleted by a concurrent request after the check above.

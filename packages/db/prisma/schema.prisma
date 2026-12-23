@@ -163,9 +163,21 @@ model Roaster {
   @@map("roaster")
 }
 
+enum CoffeeFormat {
+  INSTANT
+  /// Also used for coffees sold both as whole beans and ground.
+  WHOLE_BEAN
+  GROUND
+}
+
 model Coffee {
-  id   String @id @default(cuid())
-  name String
+  id     String        @id @default(cuid())
+  name   String
+  /// Null until classified; required before a coffee can be VERIFIED.
+  format CoffeeFormat?
+
+  /// Normalized text for Coffee Search. Written only by refreshCoffeeSearchText().
+  searchText String @default("")
 
   // Coffee information
   roasterId  String?
@@ -202,6 +214,7 @@ model Coffee {
 
   coffeeAttributes CoffeeAttribute[]
 
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([roasterId])
   @@index([reviewStatus, source])
   @@index([submittedByUserId])
@@ -218,5 +231,6 @@ model CoffeeAttribute {
   attribute Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
 
   @@id([coffeeId, attributeId])
+  @@index([attributeId])
   @@map("coffee_attribute")
 }

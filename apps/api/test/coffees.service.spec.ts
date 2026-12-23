@@ -1,13 +1,20 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { AttributeCategory, CoffeeReviewStatus, CoffeeSource, Prisma } from '@brewquest/db';
+import {
+  AttributeCategory,
+  CoffeeFormat,
+  CoffeeReviewStatus,
+  CoffeeSource,
+  Prisma,
+} from '@brewquest/db';
 import {
   CoffeesService,
   publicCoffeeAttributeSelect,
   publicCoffeeSelect,
   publicCoffeeWhere,
 } from '../dist/modules/coffees/services/coffees.service.js';
+import { coffeeWithAttributesSelect } from '../dist/modules/coffees/coffee-queries.js';
 import type { PrismaService } from '../dist/prisma/prisma.service.js';
 
 function createMockPrismaService(
@@ -19,6 +26,7 @@ function createMockPrismaService(
         select?: unknown;
       }) => Promise<unknown | null>;
       findUnique?: (args: { where: { id: string }; select?: unknown }) => Promise<unknown | null>;
+      findUniqueOrThrow?: (args: { where: { id: string }; select?: unknown }) => Promise<unknown>;
       create?: (args: { data: Record<string, unknown>; select?: unknown }) => Promise<unknown>;
       update?: (args: {
         where: { id: string };
@@ -31,9 +39,12 @@ function createMockPrismaService(
     };
     attribute?: {
       findUnique?: (args: { where: { id: string }; select?: unknown }) => Promise<unknown | null>;
+      findMany?: (args: { where: { id: { in: string[] } } }) => Promise<unknown[]>;
     };
     coffeeAttribute?: {
       findMany?: (args?: unknown) => Promise<unknown[]>;
+      deleteMany?: (args: unknown) => Promise<unknown>;
+      createMany?: (args: { data: unknown[] }) => Promise<unknown>;
       findUnique?: (args: {
         where: { coffeeId_attributeId: { coffeeId: string; attributeId: string } };
       }) => Promise<unknown | null>;
@@ -43,31 +54,66 @@ function createMockPrismaService(
       }) => Promise<unknown>;
     };
   } = {},
-): PrismaService {
-  return {
-    client: {
-      coffee: {
-        findMany: overrides.coffee?.findMany ?? (async () => []),
-        findFirst: overrides.coffee?.findFirst ?? (async () => null),
-        findUnique: overrides.coffee?.findUnique ?? (async () => null),
-        create: overrides.coffee?.create ?? (async (args) => ({ id: 'c-new', ...args.data })),
-        update: overrides.coffee?.update ?? (async (args) => ({ id: args.where.id, ...args.data })),
-      },
-      roaster: {
-        findUnique: overrides.roaster?.findUnique ?? (async () => null),
-      },
-      attribute: {
-        findUnique: overrides.attribute?.findUnique ?? (async () => null),
-      },
-      coffeeAttribute: {
-        findMany: overrides.coffeeAttribute?.findMany ?? (async () => []),
-        findUnique: overrides.coffeeAttribute?.findUnique ?? (async () => null),
-        create:
-          overrides.coffeeAttribute?.create ?? (async (args) => ({ createdAt: new Date(), ...args.data })),
-        delete: overrides.coffeeAttribute?.delete ?? (async (args) => ({ ...args.where.coffeeId_attributeId })),
+): PrismaService & { searchTextWrites: string[] } {
+  // refreshCoffeeSearchText() writes are recorded here instead of reaching the update override.
+  const searchTextWrites: string[] = [];
+  const findUnique = overrides.coffee?.findUnique ?? (async () => null);
+  const client = {
+    // Interactive transactions run against the same mock client.
+    $transaction: async (run: (tx: unknown) => Promise<unknown>) => run(client),
+    coffee: {
+      findMany: overrides.coffee?.findMany ?? (async () => []),
+      findFirst: overrides.coffee?.findFirst ?? (async () => null),
+      findUnique: async (args: { where: { id: string }; select?: Record<string, unknown> }) =>
+        args.select?.searchText
+          ? { name: args.where.id, roaster: null, coffeeAttributes: [], searchText: '' }
+          : findUnique(args),
+      findUniqueOrThrow:
+        overrides.coffee?.findUniqueOrThrow ??
+        (async (args: { where: { id: string } }) => ({ id: args.where.id, coffeeAttributes: [] })),
+      create:
+        overrides.coffee?.create ??
+        (async (args: { data: Record<string, unknown> }) => ({ id: 'c-new', ...args.data })),
+      update: async (args: {
+        where: { id: string };
+        data: Record<string, unknown>;
+        select?: unknown;
+      }) => {
+        if ('searchText' in args.data) {
+          searchTextWrites.push(args.where.id);
+          return { id: args.where.id };
+        }
+        return overrides.coffee?.update
+          ? overrides.coffee.update(args)
+          : { id: args.where.id, ...args.data };
       },
     },
-  } as unknown as PrismaService;
+    roaster: {
+      findUnique: overrides.roaster?.findUnique ?? (async () => null),
+    },
+    attribute: {
+      findUnique: overrides.attribute?.findUnique ?? (async () => null),
+      findMany: overrides.attribute?.findMany ?? (async () => []),
+    },
+    coffeeAttribute: {
+      findMany: overrides.coffeeAttribute?.findMany ?? (async () => []),
+      findUnique: overrides.coffeeAttribute?.findUnique ?? (async () => null),
+      deleteMany: overrides.coffeeAttribute?.deleteMany ?? (async () => ({ count: 0 })),
+      createMany: overrides.coffeeAttribute?.createMany ?? (async () => ({ count: 0 })),
+      create:
+        overrides.coffeeAttribute?.create ??
+        (async (args: { data: Record<string, unknown> }) => ({
+          createdAt: new Date(),
+          ...args.data,
+        })),
+      delete:
+        overrides.coffeeAttribute?.delete ??
+        (async (args: { where: { coffeeId_attributeId: object } }) => ({
+          ...args.where.coffeeId_attributeId,
+        })),
+    },
+  };
+  return { client, searchTextWrites } as unknown as PrismaService & { searchTextWrites: string[] };
 }
 
 describe('CoffeesService', () => {
@@ -79,10 +125,12 @@ describe('CoffeesService', () => {
       assert.strictEqual(publicCoffeeSelect.roasterId, true);
       assert.ok(publicCoffeeSelect.roaster);
       assert.strictEqual(publicCoffeeSelect.source, true);
+      assert.strictEqual(publicCoffeeSelect.format, true);
 
       // Must NOT include sensitive/internal fields
       const selectKeys = Object.keys(publicCoffeeSelect);
       const prohibitedKeys = [
+        'searchText',
         'reviewStatus',
         'confidenceScore',
         'addedByAdminId',
@@ -283,22 +331,11 @@ describe('CoffeesService', () => {
         coffee: {
           create: async (args) => {
             capturedData = args.data;
+            return { id: 'c-created-1' };
+          },
+          findUniqueOrThrow: async (args) => {
             capturedSelect = args.select;
-            return {
-              id: 'c-created-1',
-              name: args.data.name,
-              roasterId: args.data.roasterId,
-              origin: args.data.origin,
-              region: args.data.region,
-              farm: args.data.farm,
-              altitude: args.data.altitude,
-              variety: args.data.variety,
-              processing: args.data.processing,
-              roast: args.data.roast,
-              source: args.data.source,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            };
+            return { id: args.where.id, name: 'Ethiopia Guji' };
           },
         },
       });
@@ -321,6 +358,7 @@ describe('CoffeesService', () => {
       assert.strictEqual(capturedData?.reviewStatus, CoffeeReviewStatus.DRAFT);
       assert.strictEqual(capturedData?.submittedByUserId, 'user-submitting-1');
       assert.deepStrictEqual(capturedSelect, publicCoffeeSelect);
+      assert.deepStrictEqual(prisma.searchTextWrites, ['c-created-1']);
       assert.strictEqual(result.id, 'c-created-1');
       assert.strictEqual(result.name, 'Ethiopia Guji');
     });
@@ -363,34 +401,119 @@ describe('CoffeesService', () => {
       );
     });
 
-    it('updates reviewStatus, reviewedByAdminId, and reviewedAt for COMMUNITY coffee', async () => {
-      let capturedData: Record<string, unknown> | null = null;
-      let capturedSelect: unknown = null;
-      const service = new CoffeesService(
-        createMockPrismaService({
-          coffee: {
-            findUnique: async () => ({ id: 'c-comm', source: CoffeeSource.COMMUNITY }),
-            update: async (args) => {
-              capturedData = args.data;
-              capturedSelect = args.select;
-              return { id: args.where.id, name: 'Community Coffee', source: CoffeeSource.COMMUNITY };
-            },
+    const reviewable = (format: CoffeeFormat | null) => {
+      const calls = { data: null as Record<string, unknown> | null, select: null as unknown };
+      const attributeWrites: unknown[] = [];
+      const prisma = createMockPrismaService({
+        coffee: {
+          findUnique: async () => ({ id: 'c-comm', source: CoffeeSource.COMMUNITY, format }),
+          update: async (args) => {
+            calls.data = args.data;
+            return { id: args.where.id };
           },
-        }),
-      );
+          findUniqueOrThrow: async (args) => {
+            calls.select = args.select;
+            return { id: args.where.id, name: 'Community Coffee', coffeeAttributes: [] };
+          },
+        },
+        attribute: {
+          findMany: async ({ where }) =>
+            where.id.in.filter((id) => id.startsWith('a-')).map((id) => ({ id })),
+        },
+        coffeeAttribute: {
+          deleteMany: async (args) => attributeWrites.push(['deleteMany', args]),
+          createMany: async (args) => attributeWrites.push(['createMany', args.data]),
+        },
+      });
+      return { service: new CoffeesService(prisma), prisma, calls, attributeWrites };
+    };
+
+    it('updates reviewStatus, reviewedByAdminId, and reviewedAt for COMMUNITY coffee', async () => {
+      const { service, prisma, calls, attributeWrites } = reviewable(null);
 
       const result = await service.review(
         'c-comm',
-        { reviewStatus: CoffeeReviewStatus.VERIFIED, reviewNotes: '  Looks good  ' },
+        {
+          reviewStatus: CoffeeReviewStatus.VERIFIED,
+          reviewNotes: '  Looks good  ',
+          format: CoffeeFormat.INSTANT,
+        },
         'admin-99',
       );
 
-      assert.strictEqual(capturedData?.reviewStatus, CoffeeReviewStatus.VERIFIED);
-      assert.strictEqual(capturedData?.reviewedByAdminId, 'admin-99');
-      assert.ok(capturedData?.reviewedAt instanceof Date);
-      assert.strictEqual(capturedData?.reviewNotes, 'Looks good');
-      assert.deepStrictEqual(capturedSelect, publicCoffeeSelect);
+      assert.strictEqual(calls.data?.reviewStatus, CoffeeReviewStatus.VERIFIED);
+      assert.strictEqual(calls.data?.reviewedByAdminId, 'admin-99');
+      assert.ok(calls.data?.reviewedAt instanceof Date);
+      assert.strictEqual(calls.data?.reviewNotes, 'Looks good');
+      assert.strictEqual(calls.data?.format, CoffeeFormat.INSTANT);
+      assert.deepStrictEqual(calls.select, coffeeWithAttributesSelect);
+      assert.deepStrictEqual(prisma.searchTextWrites, ['c-comm']);
+      assert.deepStrictEqual(attributeWrites, [], 'omitted attributes stay unchanged');
       assert.strictEqual(result.id, 'c-comm');
+      assert.deepStrictEqual(result.attributes, []);
+    });
+
+    it('requires a format for VERIFIED when neither the request nor the coffee has one', async () => {
+      const { service, calls } = reviewable(null);
+      await assert.rejects(
+        service.review('c-comm', { reviewStatus: CoffeeReviewStatus.VERIFIED }, 'admin-1'),
+        (err: unknown) =>
+          err instanceof BadRequestException &&
+          err.message === 'format is required before a coffee can be VERIFIED',
+      );
+      assert.strictEqual(calls.data, null, 'nothing is written');
+    });
+
+    it('accepts VERIFIED without format when the coffee already has one, and keeps it', async () => {
+      const { service, calls } = reviewable(CoffeeFormat.GROUND);
+      await service.review('c-comm', { reviewStatus: CoffeeReviewStatus.VERIFIED }, 'admin-1');
+      assert.ok(calls.data && !('format' in calls.data));
+    });
+
+    it('allows REJECTED without a format', async () => {
+      const { service, calls } = reviewable(null);
+      await service.review('c-comm', { reviewStatus: CoffeeReviewStatus.REJECTED }, 'admin-1');
+      assert.strictEqual(calls.data?.reviewStatus, CoffeeReviewStatus.REJECTED);
+    });
+
+    it('replaces the attribute set and stores an omitted strength as null', async () => {
+      const { service, attributeWrites } = reviewable(CoffeeFormat.GROUND);
+      await service.review(
+        'c-comm',
+        {
+          reviewStatus: CoffeeReviewStatus.VERIFIED,
+          attributes: [{ attributeId: 'a-1', strength: 4.5 }, { attributeId: 'a-2' }],
+        },
+        'admin-1',
+      );
+      assert.deepStrictEqual(attributeWrites, [
+        ['deleteMany', { where: { coffeeId: 'c-comm' } }],
+        [
+          'createMany',
+          [
+            { coffeeId: 'c-comm', attributeId: 'a-1', strength: 4.5 },
+            { coffeeId: 'c-comm', attributeId: 'a-2', strength: null },
+          ],
+        ],
+      ]);
+    });
+
+    it('returns 404 for an unknown attribute before touching existing ones', async () => {
+      const { service, attributeWrites } = reviewable(CoffeeFormat.GROUND);
+      await assert.rejects(
+        service.review(
+          'c-comm',
+          {
+            reviewStatus: CoffeeReviewStatus.VERIFIED,
+            attributes: [{ attributeId: 'a-1' }, { attributeId: 'missing' }],
+          },
+          'admin-1',
+        ),
+        (err: unknown) =>
+          err instanceof NotFoundException &&
+          err.message === "Attribute with ID 'missing' not found",
+      );
+      assert.deepStrictEqual(attributeWrites, []);
     });
   });
 });
@@ -706,6 +829,7 @@ describe('CoffeesService Coffee Attributes', () => {
       assert.strictEqual((createdPayload as Record<string, unknown>).attributeId, 'a-1');
       assert.strictEqual((createdPayload as Record<string, unknown>).strength, 3.0);
       assert.strictEqual(result.strength, 3.0);
+      assert.deepStrictEqual(prisma.searchTextWrites, ['c-1']);
     });
 
     it('preserves strength as null when strength is omitted (does not invent default)', async () => {
@@ -887,6 +1011,7 @@ describe('CoffeesService Coffee Attributes', () => {
         coffeeId_attributeId: { coffeeId: 'c-1', attributeId: 'a-1' },
       });
       assert.strictEqual((result as { coffeeId: string }).coffeeId, 'c-1');
+      assert.deepStrictEqual(prisma.searchTextWrites, ['c-1']);
     });
 
     it('throws NotFoundException when association does not exist', async () => {

@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { toNodeHandler } from 'better-auth/node';
-import { CoffeeReviewStatus, CoffeeSource, prisma, Role } from '@brewquest/db';
+import { CoffeeFormat, CoffeeReviewStatus, CoffeeSource, prisma, Role } from '@brewquest/db';
 import { AppModule } from '../../dist/app.module.js';
 import { auth } from '../../dist/lib/auth.js';
 import { userProfileSelect } from '../../dist/modules/users/services/users.service.js';
@@ -283,6 +283,20 @@ describe('Live PostgreSQL integration suite', () => {
     });
     assert.strictEqual(userReviewRes.status, 403);
 
+    // ADMIN without a format -> 400, and the coffee stays a DRAFT
+    const missingFormatRes = await fetch(
+      `${baseUrl}/coffees/${submittedCommunityCoffeeId}/review`,
+      {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({ reviewStatus: CoffeeReviewStatus.VERIFIED }),
+      },
+    );
+    assert.strictEqual(missingFormatRes.status, 400);
+
     // ADMIN -> 200
     const adminReviewRes = await fetch(`${baseUrl}/coffees/${submittedCommunityCoffeeId}/review`, {
       method: 'PATCH',
@@ -292,6 +306,7 @@ describe('Live PostgreSQL integration suite', () => {
       },
       body: JSON.stringify({
         reviewStatus: CoffeeReviewStatus.VERIFIED,
+        format: CoffeeFormat.WHOLE_BEAN,
         reviewNotes: 'Approved in live integration test',
       }),
     });

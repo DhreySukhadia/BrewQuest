@@ -96,17 +96,34 @@ describe('AppModule over HTTP', () => {
     });
   });
 
-  describe('unmounted stub modules', () => {
+  describe('unmounted stub modules and removed stub routes', () => {
     for (const [method, path] of [
       ['POST', '/analytics/event'],
       ['POST', '/beanii/chat'],
       ['GET', '/brew-logs/user/alice'],
       ['GET', '/coffee-dna/coffee-1'],
       ['GET', '/recommendations'],
+      // The search module is mounted with /search/coffees and /search/coffee-picker instead.
       ['GET', '/search'],
+      ['GET', '/search?query=chocolate'],
     ]) {
       it(`${method} ${path} is not exposed`, async () => {
         assert.strictEqual((await request(path, 'admin', method)).status, 404);
+      });
+    }
+  });
+
+  describe('routes that require a session', () => {
+    for (const [method, path] of [
+      ['GET', '/search/coffee-picker'],
+      ['GET', '/custom-coffees'],
+      ['POST', '/custom-coffees'],
+      ['GET', '/custom-coffees/c-1'],
+      ['PATCH', '/custom-coffees/c-1'],
+      ['DELETE', '/custom-coffees/c-1'],
+    ]) {
+      it(`${method} ${path} returns 401 without one`, async () => {
+        assert.strictEqual((await request(path, undefined, method)).status, 401);
       });
     }
   });

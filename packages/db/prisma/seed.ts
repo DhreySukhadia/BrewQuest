@@ -2,10 +2,12 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   AttributeCategory,
+  CoffeeFormat,
   CoffeeReviewStatus,
   CoffeeSource,
   PrismaClient,
 } from '@prisma/client';
+import { refreshCoffeeSearchText } from '../src/search-text.ts';
 
 if (!process.env.DATABASE_URL) {
   const localEnv = resolve(process.cwd(), '.env');
@@ -25,6 +27,7 @@ interface SeedAttribute {
 interface SeedCoffee {
   id: string;
   name: string;
+  format: CoffeeFormat;
   roasterName: string;
   origin: string;
   region: string | null;
@@ -97,6 +100,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-blue-tokai-attikan',
     name: 'Attikan Estate',
+    format: CoffeeFormat.WHOLE_BEAN,
     roasterName: 'Blue Tokai Coffee Roasters',
     origin: 'India',
     region: 'Chikmagalur, Karnataka',
@@ -116,6 +120,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-blue-tokai-silver-oak',
     name: 'Silver Oak Café Blend',
+    format: CoffeeFormat.WHOLE_BEAN,
     roasterName: 'Blue Tokai Coffee Roasters',
     origin: 'India',
     region: 'Karnataka',
@@ -135,6 +140,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-subko-ratnagiri',
     name: 'Sankalp Series: Ratnagiri',
+    format: CoffeeFormat.WHOLE_BEAN,
     roasterName: 'Subko Coffee',
     origin: 'India',
     region: 'Bababudangiri, Chikmagalur',
@@ -154,6 +160,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-subko-project-pearl',
     name: 'Project Pearl',
+    format: CoffeeFormat.WHOLE_BEAN,
     roasterName: 'Subko Coffee',
     origin: 'India',
     region: 'Nilgiris, Tamil Nadu',
@@ -172,6 +179,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-corridor-seven-augustus',
     name: 'Augustus',
+    format: CoffeeFormat.WHOLE_BEAN,
     roasterName: 'Corridor Seven Coffee Roasters',
     origin: 'India',
     region: 'Chikmagalur, Karnataka',
@@ -190,6 +198,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-corridor-seven-kerehaklu',
     name: 'Kerehaklu Estate Micro-Lot',
+    format: CoffeeFormat.WHOLE_BEAN,
     roasterName: 'Corridor Seven Coffee Roasters',
     origin: 'India',
     region: 'Chikmagalur, Karnataka',
@@ -208,6 +217,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-dope-roast-black',
     name: 'Roast & Ground — Black',
+    format: CoffeeFormat.GROUND,
     roasterName: 'Dope Coffee',
     origin: 'India',
     region: 'Chikmagalur, Karnataka',
@@ -226,6 +236,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-dope-yirgacheffe',
     name: 'Yirgacheffe Reserve',
+    format: CoffeeFormat.WHOLE_BEAN,
     roasterName: 'Dope Coffee',
     origin: 'Ethiopia',
     region: 'Gedeb, Yirgacheffe',
@@ -245,6 +256,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-nescafe-classic',
     name: 'Nescafé Classic',
+    format: CoffeeFormat.INSTANT,
     roasterName: 'Nescafé',
     origin: 'Multi-Origin Blend',
     region: 'Global Blend',
@@ -263,6 +275,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-nescafe-gold',
     name: 'Nescafé Gold',
+    format: CoffeeFormat.INSTANT,
     roasterName: 'Nescafé',
     origin: 'Multi-Origin Blend',
     region: 'Global Blend',
@@ -282,6 +295,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-davidoff-rich-aroma',
     name: 'Davidoff Rich Aroma',
+    format: CoffeeFormat.INSTANT,
     roasterName: 'Davidoff Café',
     origin: 'South America & East Africa',
     region: 'Multi-Region',
@@ -301,6 +315,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-davidoff-fine-aroma',
     name: 'Davidoff Fine Aroma',
+    format: CoffeeFormat.INSTANT,
     roasterName: 'Davidoff Café',
     origin: 'Central & South America',
     region: 'Multi-Region',
@@ -320,6 +335,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-sleepy-owl-instant',
     name: 'Sleepy Owl Original Instant',
+    format: CoffeeFormat.INSTANT,
     roasterName: 'Sleepy Owl',
     origin: 'India',
     region: 'Chikmagalur, Karnataka',
@@ -339,6 +355,7 @@ const COFFEES: SeedCoffee[] = [
   {
     id: 'seed-coffee-continental-xtra',
     name: 'Continental Xtra Instant',
+    format: CoffeeFormat.INSTANT,
     roasterName: 'Continental Coffee',
     origin: 'India',
     region: 'South India',
@@ -390,6 +407,7 @@ async function main() {
       where: { id: coffee.id },
       update: {
         name: coffee.name,
+        format: coffee.format,
         roasterId,
         origin: coffee.origin,
         region: coffee.region,
@@ -404,6 +422,7 @@ async function main() {
       create: {
         id: coffee.id,
         name: coffee.name,
+        format: coffee.format,
         roasterId,
         origin: coffee.origin,
         region: coffee.region,
@@ -441,7 +460,13 @@ async function main() {
     }
   }
 
-  const [totalAttributes, totalRoasters, totalCoffees, totalCoffeeAttributes] = await Promise.all([
+  // Every coffee, not only seeded ones: this also backfills rows created before searchText existed.
+  const allCoffees = await prisma.coffee.findMany({ select: { id: true } });
+  for (const { id } of allCoffees) {
+    await refreshCoffeeSearchText(prisma, id);
+  }
+
+  const [totalAttributes, totalRoasters, totalCoffees, totalCoffeeAttributes, unclassified, unsearchable] = await Promise.all([
     prisma.attribute.count(),
     prisma.roaster.count(),
     prisma.coffee.count({
@@ -451,10 +476,12 @@ async function main() {
       },
     }),
     prisma.coffeeAttribute.count(),
+    prisma.coffee.count({ where: { format: null } }),
+    prisma.coffee.count({ where: { searchText: '' } }),
   ]);
 
   console.log(
-    `Seeded BrewQuest catalog: attributes=${totalAttributes} (upserted ${ATTRIBUTES.length}), roasters=${totalRoasters} (upserted ${ROASTER_NAMES.length}), verified_official_coffees=${totalCoffees} (upserted ${COFFEES.length}), coffee_attributes=${totalCoffeeAttributes} (upserted ${coffeeAttributeCount})`,
+    `Seeded BrewQuest catalog: attributes=${totalAttributes} (upserted ${ATTRIBUTES.length}), roasters=${totalRoasters} (upserted ${ROASTER_NAMES.length}), verified_official_coffees=${totalCoffees} (upserted ${COFFEES.length}), coffee_attributes=${totalCoffeeAttributes} (upserted ${coffeeAttributeCount}), search_text_checked=${allCoffees.length}, without_format=${unclassified}, without_search_text=${unsearchable}`,
   );
 }
 

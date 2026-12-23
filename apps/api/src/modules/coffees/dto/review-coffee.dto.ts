@@ -1,5 +1,7 @@
-import { CoffeeReviewStatus } from '@brewquest/db';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { CoffeeFormat, CoffeeReviewStatus } from '@brewquest/db';
+import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptionalNotNull } from '../../../common/decorators/is-optional-not-null.decorator';
+import { CoffeeAttributeInputDto, IsCoffeeAttributeList } from './coffee-attribute-input.dto';
 
 export const REVIEWABLE_COFFEE_STATUSES = [
   CoffeeReviewStatus.VERIFIED,
@@ -18,4 +20,14 @@ export class ReviewCoffeeDto {
   @IsString()
   @MaxLength(500)
   reviewNotes?: string;
+
+  /** Required for VERIFIED unless the coffee already has a format. */
+  @IsOptionalNotNull()
+  @IsEnum(CoffeeFormat)
+  format?: CoffeeFormat;
+
+  /** Replaces the coffee's whole attribute set; omit to keep the current one. */
+  @IsOptionalNotNull()
+  @IsCoffeeAttributeList()
+  attributes?: CoffeeAttributeInputDto[];
 }

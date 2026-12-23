@@ -1,4 +1,4 @@
-import { CoffeeSource } from '@brewquest/db';
+import { CoffeeFormat, CoffeeSource } from '@brewquest/db';
 
 export class CoffeeRoasterEntity {
   id!: string;
@@ -8,6 +8,7 @@ export class CoffeeRoasterEntity {
 export class CoffeeEntity {
   id!: string;
   name!: string;
+  format!: CoffeeFormat | null;
   roasterId!: string | null;
   roaster!: CoffeeRoasterEntity | null;
   origin!: string | null;
