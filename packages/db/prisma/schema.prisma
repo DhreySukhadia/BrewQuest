@@ -58,6 +58,10 @@ model User {
   submittedCoffees Coffee[] @relation("CoffeeSubmittedByUser")
   reviewedCoffees  Coffee[] @relation("CoffeeReviewedByAdmin")
 
+  brewLogs        BrewLog[]
+  passportEntries PassportEntry[]
+  passportBadges  PassportBadge[]
+
   @@map("user")
 }
 
@@ -213,6 +217,8 @@ model Coffee {
   updatedAt DateTime @updatedAt
 
   coffeeAttributes CoffeeAttribute[]
+  brewLogs         BrewLog[]
+  passportEntries  PassportEntry[]
 
   @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([roasterId])
@@ -233,4 +239,74 @@ model CoffeeAttribute {
   @@id([coffeeId, attributeId])
   @@index([attributeId])
   @@map("coffee_attribute")
+}
+
+enum BrewMethod {
+  INSTANT
+  SOUTH_INDIAN_FILTER
+  CAFE_ORDER
+  ESPRESSO
+  POUR_OVER
+  FRENCH_PRESS
+  MOKA_POT
+  AEROPRESS
+  COLD_BREW
+  OTHER
+}
+
+/// One brewed cup and its journal entry. The single source of truth for the Coffee Passport.
+model BrewLog {
+  id         String     @id @default(cuid())
+  userId     String
+  coffeeId   String
+  brewMethod BrewMethod
+  /// 1-5, enforced by a CHECK constraint in the migration.
+  rating     Int
+  brewedAt   DateTime   @default(now())
+
+  tastingNotes     String? @db.VarChar(2000)
+  coffeeDoseGrams  Float?
+  waterAmountMl    Int?
+  waterTempCelsius Int?
+  brewTimeSeconds  Int?
+  grindSize        String? @db.VarChar(50)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coffee Coffee @relation(fields: [coffeeId], references: [id], onDelete: Restrict)
+
+  @@index([userId, brewedAt(sort: Desc)])
+  @@index([userId, coffeeId])
+  @@index([coffeeId])
+  @@map("brew_log")
+}
+
+/// A collected catalog coffee card. Derived from BrewLog; only PassportService writes it.
+model PassportEntry {
+  userId        String
+  coffeeId      String
+  brewCount     Int
+  firstBrewedAt DateTime
+  lastBrewedAt  DateTime
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coffee Coffee @relation(fields: [coffeeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, coffeeId])
+  @@index([coffeeId])
+  @@map("passport_entry")
+}
+
+/// An earned badge. Derived from BrewLog; codes are defined by the API's badge registry.
+model PassportBadge {
+  userId    String
+  badgeCode String   @db.VarChar(40)
+  awardedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, badgeCode])
+  @@map("passport_badge")
 }

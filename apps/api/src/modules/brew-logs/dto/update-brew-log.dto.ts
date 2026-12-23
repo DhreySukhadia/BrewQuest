@@ -1,17 +1,22 @@
-import { IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import { BrewMethod } from '@brewquest/db';
+import { IsEnum, IsInt, IsNotEmpty, IsString, Max, Min } from 'class-validator';
+import { IsOptionalNotNull } from '../../../common/decorators/is-optional-not-null.decorator';
+import { BrewLogDetailsDto } from './create-brew-log.dto';
 
-export class UpdateBrewLogDto {
-  @IsOptional()
+/** Omitted fields stay unchanged; null clears notes and recipe fields. */
+export class UpdateBrewLogDto extends BrewLogDetailsDto {
+  @IsOptionalNotNull()
   @IsString()
-  grindSize?: string;
+  @IsNotEmpty()
+  coffeeId?: string;
 
-  @IsOptional()
-  @IsNumber()
+  @IsOptionalNotNull()
+  @IsEnum(BrewMethod)
+  brewMethod?: BrewMethod;
+
+  @IsOptionalNotNull()
+  @IsInt()
   @Min(1)
   @Max(5)
   rating?: number;
-
-  @IsOptional()
-  @IsString()
-  tastingNotes?: string;
 }

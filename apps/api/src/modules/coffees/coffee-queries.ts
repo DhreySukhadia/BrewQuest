@@ -59,6 +59,12 @@ export const ownCustomCoffeeWhere = (userId: string) =>
     submittedByUserId: userId,
   }) satisfies Prisma.CoffeeWhereInput;
 
+/** Coffees a user can pick and log: the public catalog plus their own custom coffees. */
+export const catalogOrOwnCustomCoffeeWhere = (userId: string) =>
+  ({
+    OR: [publicCoffeeWhere, ownCustomCoffeeWhere(userId)],
+  }) satisfies Prisma.CoffeeWhereInput;
+
 /** Safe coffee projection plus its attributes. Shape it with `toCoffeeWithAttributes`. */
 export const coffeeWithAttributesSelect = {
   ...publicCoffeeSelect,

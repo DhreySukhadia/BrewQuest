@@ -3,8 +3,8 @@ import { CoffeeSource, normalizeSearchText, Prisma } from '@brewquest/db';
 import type { Paginated } from '../../../common/dto/pagination.dto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
+  catalogOrOwnCustomCoffeeWhere,
   coffeeWithAttributesSelect,
-  ownCustomCoffeeWhere,
   publicCoffeeWhere,
   toCoffeeWithAttributes,
   type CoffeeWithAttributesRow,
@@ -39,9 +39,7 @@ export class SearchService {
 
   /** `userId` must come from the session. */
   async searchPicker(query: SearchCoffeesQueryDto, userId: string) {
-    const { rows, ...page } = await this.search(query, {
-      OR: [publicCoffeeWhere, ownCustomCoffeeWhere(userId)],
-    });
+    const { rows, ...page } = await this.search(query, catalogOrOwnCustomCoffeeWhere(userId));
     return {
       ...page,
       items: rows.map((row) => ({

@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   CoffeeFormat,
   CoffeeReviewStatus,
@@ -119,12 +124,21 @@ export class CustomCoffeesService {
   }
 
   async remove(id: string, userId: string): Promise<void> {
-    const { count } = await this.prisma.client.coffee.deleteMany({
-      where: { id, ...ownCustomCoffeeWhere(userId) },
+    await this.prisma.client.$transaction(async (tx) => {
+      const where = { id, ...ownCustomCoffeeWhere(userId) };
+      if ((await tx.coffee.count({ where })) === 0) {
+        throw this.notFound(id);
+      }
+      // The lock makes a brew log that is being created right now either finish first, and be
+      // counted here, or fail because the coffee is gone.
+      await tx.$queryRaw`SELECT "id" FROM "coffee" WHERE "id" = ${id} FOR UPDATE`;
+      if ((await tx.brewLog.count({ where: { coffeeId: id } })) > 0) {
+        throw new ConflictException(
+          'This coffee has brew logs. Delete them before deleting the coffee.',
+        );
+      }
+      await tx.coffee.deleteMany({ where });
     });
-    if (count === 0) {
-      throw this.notFound(id);
-    }
   }
 
   /** Maps provided optional fields; blank or null clears a field, omitted leaves it unchanged. */

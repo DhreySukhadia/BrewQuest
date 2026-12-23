@@ -100,7 +100,6 @@ describe('AppModule over HTTP', () => {
     for (const [method, path] of [
       ['POST', '/analytics/event'],
       ['POST', '/beanii/chat'],
-      ['GET', '/brew-logs/user/alice'],
       ['GET', '/coffee-dna/coffee-1'],
       ['GET', '/recommendations'],
       // The search module is mounted with /search/coffees and /search/coffee-picker instead.
