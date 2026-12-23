@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@brewquest/db';
 import type { Paginated } from '../../../common/dto/pagination.dto';
+import { lockUserRow } from '../../../prisma/lock-user-row';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { CoffeeDnaService } from '../../coffee-dna/services/coffee-dna.service';
 import { catalogOrOwnCustomCoffeeWhere } from '../../coffees/coffee-queries';
 import { PassportService, type PassportUnlocks } from '../../passport/services/passport.service';
 import type { BrewLogsQueryDto } from '../dto/brew-logs-query.dto';
@@ -48,6 +50,7 @@ export class BrewLogsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly passport: PassportService,
+    private readonly coffeeDna: CoffeeDnaService,
   ) {}
 
   async findAll(
@@ -127,9 +130,8 @@ export class BrewLogsService {
   }
 
   /**
-   * Runs a log write and its passport update as one transaction. The user row is locked first,
-   * so writes by the same user run one after another and each recount sees the previous ones.
-   * NO KEY UPDATE does not block sign-ins or other inserts that only reference the user.
+   * Runs a log write with its passport and Coffee DNA updates as one transaction, one at a time
+   * per user.
    */
   private async write<T>(
     userId: string,
@@ -137,8 +139,10 @@ export class BrewLogsService {
   ): Promise<T> {
     try {
       return await this.prisma.client.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
-        return run(tx);
+        await lockUserRow(tx, userId);
+        const result = await run(tx);
+        await this.coffeeDna.recalculate(tx, userId);
+        return result;
       });
     } catch (error) {
       // The coffee was deleted between the availability check and the insert.

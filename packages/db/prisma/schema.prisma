@@ -61,6 +61,7 @@ model User {
   brewLogs        BrewLog[]
   passportEntries PassportEntry[]
   passportBadges  PassportBadge[]
+  coffeeDna       UserCoffeeDna?
 
   @@map("user")
 }
@@ -133,6 +134,10 @@ model Attribute {
   name        String            @unique
   category    AttributeCategory
   description String?
+  /// Position on the category's low-to-high scale, 0-1 (Mellow is low acidity, Bright is high).
+  /// Null for categories without a scale. Unlike CoffeeAttribute.strength, which says how
+  /// noticeable an attribute is in one coffee.
+  intensity   Float?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
@@ -309,4 +314,30 @@ model PassportBadge {
 
   @@id([userId, badgeCode])
   @@map("passport_badge")
+}
+
+/// A user's taste profile: onboarding answers plus a snapshot derived from their brew logs.
+model UserCoffeeDna {
+  userId String @id
+
+  likedAttributeIds    String[]  @default([])
+  dislikedAttributeIds String[]  @default([])
+  onboardedAt          DateTime?
+
+  /// Everything below can be rebuilt from BrewLog. 0 means it was never computed.
+  engineVersion  Int         @default(0)
+  /// { [attributeId]: [signal, weight] }
+  evidence       Json        @default("{}")
+  logCount       Int         @default(0)
+  totalWeight    Float       @default(0)
+  instantWeight  Float       @default(0)
+  favoriteMethod BrewMethod?
+  computedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_coffee_dna")
 }

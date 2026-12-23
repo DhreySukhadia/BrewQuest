@@ -100,8 +100,6 @@ describe('AppModule over HTTP', () => {
     for (const [method, path] of [
       ['POST', '/analytics/event'],
       ['POST', '/beanii/chat'],
-      ['GET', '/coffee-dna/coffee-1'],
-      ['GET', '/recommendations'],
       // The search module is mounted with /search/coffees and /search/coffee-picker instead.
       ['GET', '/search'],
       ['GET', '/search?query=chocolate'],
@@ -120,6 +118,9 @@ describe('AppModule over HTTP', () => {
       ['GET', '/custom-coffees/c-1'],
       ['PATCH', '/custom-coffees/c-1'],
       ['DELETE', '/custom-coffees/c-1'],
+      ['GET', '/coffee-dna'],
+      ['PUT', '/coffee-dna/preferences'],
+      ['GET', '/recommendations'],
     ]) {
       it(`${method} ${path} returns 401 without one`, async () => {
         assert.strictEqual((await request(path, undefined, method)).status, 401);

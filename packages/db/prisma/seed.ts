@@ -22,6 +22,8 @@ interface SeedAttribute {
   name: string;
   category: AttributeCategory;
   description: string;
+  /** 0-1 position on the category's scale; only BODY, ACIDITY, SWEETNESS and BITTERNESS have one. */
+  intensity?: number;
 }
 
 interface SeedCoffee {
@@ -55,24 +57,24 @@ const ATTRIBUTES: SeedAttribute[] = [
   { name: 'Sweet Cocoa', category: AttributeCategory.AROMA, description: 'Comforting hot-chocolate fragrance' },
 
   // BODY
-  { name: 'Smooth', category: AttributeCategory.BODY, description: 'Round, approachable mouthfeel without harsh edges' },
-  { name: 'Creamy', category: AttributeCategory.BODY, description: 'Velvety, milk-friendly texture' },
-  { name: 'Silky', category: AttributeCategory.BODY, description: 'Tea-like, polished medium-light mouthfeel' },
-  { name: 'Full-Bodied', category: AttributeCategory.BODY, description: 'Dense, syrupy weight on the palate' },
+  { name: 'Smooth', category: AttributeCategory.BODY, intensity: 0.5, description: 'Round, approachable mouthfeel without harsh edges' },
+  { name: 'Creamy', category: AttributeCategory.BODY, intensity: 0.7, description: 'Velvety, milk-friendly texture' },
+  { name: 'Silky', category: AttributeCategory.BODY, intensity: 0.3, description: 'Tea-like, polished medium-light mouthfeel' },
+  { name: 'Full-Bodied', category: AttributeCategory.BODY, intensity: 0.95, description: 'Dense, syrupy weight on the palate' },
 
   // ACIDITY
-  { name: 'Crisp', category: AttributeCategory.ACIDITY, description: 'Refreshing, clean apple-like liveliness' },
-  { name: 'Bright', category: AttributeCategory.ACIDITY, description: 'Vibrant, sparkling citrus acidity' },
-  { name: 'Mellow', category: AttributeCategory.ACIDITY, description: 'Low, gentle acidity easy on the palate' },
+  { name: 'Crisp', category: AttributeCategory.ACIDITY, intensity: 0.65, description: 'Refreshing, clean apple-like liveliness' },
+  { name: 'Bright', category: AttributeCategory.ACIDITY, intensity: 0.9, description: 'Vibrant, sparkling citrus acidity' },
+  { name: 'Mellow', category: AttributeCategory.ACIDITY, intensity: 0.2, description: 'Low, gentle acidity easy on the palate' },
 
   // SWEETNESS
-  { name: 'Honeyed', category: AttributeCategory.SWEETNESS, description: 'Golden honey sweetness lingering mid-palate' },
-  { name: 'Brown Sugar', category: AttributeCategory.SWEETNESS, description: 'Molasses and jaggery-like sweetness' },
+  { name: 'Honeyed', category: AttributeCategory.SWEETNESS, intensity: 0.6, description: 'Golden honey sweetness lingering mid-palate' },
+  { name: 'Brown Sugar', category: AttributeCategory.SWEETNESS, intensity: 0.8, description: 'Molasses and jaggery-like sweetness' },
 
   // BITTERNESS
-  { name: 'Balanced', category: AttributeCategory.BITTERNESS, description: 'Harmonious bitterness that anchors sweetness' },
-  { name: 'Dark Cocoa', category: AttributeCategory.BITTERNESS, description: 'Pleasant dark-chocolate roast bitterness' },
-  { name: 'Bold', category: AttributeCategory.BITTERNESS, description: 'Assertive, intense roast punch' },
+  { name: 'Balanced', category: AttributeCategory.BITTERNESS, intensity: 0.4, description: 'Harmonious bitterness that anchors sweetness' },
+  { name: 'Dark Cocoa', category: AttributeCategory.BITTERNESS, intensity: 0.7, description: 'Pleasant dark-chocolate roast bitterness' },
+  { name: 'Bold', category: AttributeCategory.BITTERNESS, intensity: 0.95, description: 'Assertive, intense roast punch' },
 
   // FINISH
   { name: 'Clean Finish', category: AttributeCategory.FINISH, description: 'Crisp, refreshing aftertaste with no astringency' },
@@ -378,8 +380,17 @@ async function main() {
   for (const attr of ATTRIBUTES) {
     const saved = await prisma.attribute.upsert({
       where: { name: attr.name },
-      update: { category: attr.category, description: attr.description },
-      create: { name: attr.name, category: attr.category, description: attr.description },
+      update: {
+        category: attr.category,
+        description: attr.description,
+        intensity: attr.intensity ?? null,
+      },
+      create: {
+        name: attr.name,
+        category: attr.category,
+        description: attr.description,
+        intensity: attr.intensity ?? null,
+      },
       select: { id: true, name: true },
     });
     attributeByName.set(saved.name, saved.id);
@@ -466,7 +477,7 @@ async function main() {
     await refreshCoffeeSearchText(prisma, id);
   }
 
-  const [totalAttributes, totalRoasters, totalCoffees, totalCoffeeAttributes, unclassified, unsearchable] = await Promise.all([
+  const [totalAttributes, totalRoasters, totalCoffees, totalCoffeeAttributes, unclassified, unsearchable, scaledAttributes] = await Promise.all([
     prisma.attribute.count(),
     prisma.roaster.count(),
     prisma.coffee.count({
@@ -478,10 +489,11 @@ async function main() {
     prisma.coffeeAttribute.count(),
     prisma.coffee.count({ where: { format: null } }),
     prisma.coffee.count({ where: { searchText: '' } }),
+    prisma.attribute.count({ where: { intensity: { not: null } } }),
   ]);
 
   console.log(
-    `Seeded BrewQuest catalog: attributes=${totalAttributes} (upserted ${ATTRIBUTES.length}), roasters=${totalRoasters} (upserted ${ROASTER_NAMES.length}), verified_official_coffees=${totalCoffees} (upserted ${COFFEES.length}), coffee_attributes=${totalCoffeeAttributes} (upserted ${coffeeAttributeCount}), search_text_checked=${allCoffees.length}, without_format=${unclassified}, without_search_text=${unsearchable}`,
+    `Seeded BrewQuest catalog: attributes=${totalAttributes} (upserted ${ATTRIBUTES.length}), roasters=${totalRoasters} (upserted ${ROASTER_NAMES.length}), verified_official_coffees=${totalCoffees} (upserted ${COFFEES.length}), coffee_attributes=${totalCoffeeAttributes} (upserted ${coffeeAttributeCount}), search_text_checked=${allCoffees.length}, without_format=${unclassified}, without_search_text=${unsearchable}, attributes_with_intensity=${scaledAttributes}`,
   );
 }
 

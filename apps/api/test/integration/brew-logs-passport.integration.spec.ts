@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { AttributeCategory, BrewMethod, prisma, Role } from '@brewquest/db';
 import { BrewLogsService } from '../../dist/modules/brew-logs/services/brew-logs.service.js';
+import { CoffeeDnaService } from '../../dist/modules/coffee-dna/services/coffee-dna.service.js';
 import { PassportService } from '../../dist/modules/passport/services/passport.service.js';
 import { PrismaService } from '../../dist/prisma/prisma.service.js';
 
@@ -114,6 +115,7 @@ describe('Brew logs and Coffee Passport (live PostgreSQL)', () => {
       where: { userId },
       orderBy: { badgeCode: 'asc' },
     }),
+    dna: await prisma.userCoffeeDna.findUnique({ where: { userId } }),
   });
 
   before(async () => {
@@ -295,7 +297,9 @@ describe('Brew logs and Coffee Passport (live PostgreSQL)', () => {
       assert.strictEqual(current.cards.length, left.length);
       assert.deepStrictEqual(earned(current), expected, `${left.length} coffees left`);
     }
-    assert.deepStrictEqual(await snapshot(user), { logs: [], entries: [], badges: [] });
+    const { logs: noLogs, entries, badges, dna } = await snapshot(user);
+    assert.deepStrictEqual([noLogs, entries, badges], [[], [], []]);
+    assert.deepStrictEqual([dna?.logCount, dna?.evidence], [0, {}]);
   });
 
   it('lowers the count first and removes the card only at 0', async () => {
@@ -330,29 +334,40 @@ describe('Brew logs and Coffee Passport (live PostgreSQL)', () => {
     );
   });
 
-  it('rolls back the log and the passport together when anything fails', async () => {
+  it('rolls back the log, passport and Coffee DNA together when anything fails', async () => {
     const user = await newUser('Rollback');
     const { brewLog } = await log(user, seeded[0].id);
     const before = await snapshot(user);
 
     const prismaService = api.app.get(PrismaService);
     const real = api.app.get(PassportService);
-    // Fails after the log, card and badges were all written inside the transaction.
-    const failing = {
+    const realDna = api.app.get(CoffeeDnaService);
+    const failingPassport = {
       syncAfterLogWrite: async (...args: Parameters<PassportService['syncAfterLogWrite']>) => {
         await real.syncAfterLogWrite(...args);
         throw new Error('simulated failure');
       },
-    };
-    const service = new BrewLogsService(prismaService, failing as unknown as PassportService);
+    } as unknown as PassportService;
+    // Fails after the log, card, badges and Coffee DNA were all written in the transaction.
+    const failingDna = {
+      recalculate: async (...args: Parameters<CoffeeDnaService['recalculate']>) => {
+        await realDna.recalculate(...args);
+        throw new Error('simulated failure');
+      },
+    } as unknown as CoffeeDnaService;
     const dto = { coffeeId: seeded[1].id, brewMethod: BrewMethod.ESPRESSO, rating: 5 };
-    for (const attempt of [
-      () => service.create(dto, user.id),
-      () => service.update(brewLog.id, dto, user.id),
-      () => service.remove(brewLog.id, user.id),
+    for (const service of [
+      new BrewLogsService(prismaService, failingPassport, realDna),
+      new BrewLogsService(prismaService, real, failingDna),
     ]) {
-      await assert.rejects(attempt, /simulated failure/);
-      assert.deepStrictEqual(await snapshot(user), before);
+      for (const attempt of [
+        () => service.create(dto, user.id),
+        () => service.update(brewLog.id, dto, user.id),
+        () => service.remove(brewLog.id, user.id),
+      ]) {
+        await assert.rejects(attempt, /simulated failure/);
+        assert.deepStrictEqual(await snapshot(user), before);
+      }
     }
   });
 
@@ -398,12 +413,15 @@ describe('Brew logs and Coffee Passport (live PostgreSQL)', () => {
   it('never answers 500 when a custom coffee is logged and deleted at the same moment', async () => {
     const user = await newUser('Race');
     const outcomes = new Set<string>();
-    // Delay the delete a little more each round, so that both sides win some rounds.
-    for (let round = 0; round < 16; round++) {
+    // Head start of the log request in ms. The small ones overlap; the outer two make sure that
+    // each side wins at least once, however busy the machine is.
+    for (const headStart of [-250, -10, -5, 0, 4, 8, 12, 16, 20, 25, 30, 40, 60, 500]) {
       const coffeeId = await createCustom(user);
       const [logged, deleted] = await Promise.all([
-        post(user, { coffeeId, brewMethod: 'INSTANT', rating: 4 }),
-        setTimeout(round * 2).then(() =>
+        setTimeout(Math.max(0, -headStart)).then(() =>
+          post(user, { coffeeId, brewMethod: 'INSTANT', rating: 4 }),
+        ),
+        setTimeout(Math.max(0, headStart)).then(() =>
           api.request('DELETE', `/custom-coffees/${coffeeId}`, { cookie: user.cookie }),
         ),
       ]);
@@ -493,10 +511,15 @@ describe('Brew logs and Coffee Passport (live PostgreSQL)', () => {
     assert.ok(summary.total >= 15); // still counted for this user
   });
 
-  it('deletes logs, cards and badges with the user', async () => {
+  it('deletes logs, cards, badges and Coffee DNA with the user', async () => {
     const user = await newUser('Leaver');
     await log(user, seeded[0].id);
     await prisma.user.delete({ where: { id: user.id } });
-    assert.deepStrictEqual(await snapshot(user), { logs: [], entries: [], badges: [] });
+    assert.deepStrictEqual(await snapshot(user), {
+      logs: [],
+      entries: [],
+      badges: [],
+      dna: null,
+    });
   });
 });

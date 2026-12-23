@@ -12,7 +12,9 @@ import {
   refreshCoffeeSearchText,
 } from '@brewquest/db';
 import type { Paginated, PaginationDto } from '../../../common/dto/pagination.dto';
+import { lockUserRow } from '../../../prisma/lock-user-row';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { CoffeeDnaService } from '../../coffee-dna/services/coffee-dna.service';
 import { replaceCoffeeAttributes } from '../coffee-attributes';
 import {
   coffeeWithAttributesSelect,
@@ -45,7 +47,10 @@ type EditableCoffeeData = {
  */
 @Injectable()
 export class CustomCoffeesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly coffeeDna: CoffeeDnaService,
+  ) {}
 
   async findAll(
     userId: string,
@@ -101,6 +106,7 @@ export class CustomCoffeesService {
     userId: string,
   ): Promise<CoffeeWithAttributes> {
     return this.prisma.client.$transaction(async (tx) => {
+      await lockUserRow(tx, userId);
       // Ownership is part of the write itself, and the row lock it takes serializes concurrent
       // edits of the same coffee. updatedAt is explicit so attribute-only edits also lock.
       const { count } = await tx.coffee.updateMany({
@@ -119,7 +125,12 @@ export class CustomCoffeesService {
         },
         select: { id: true },
       });
-      return this.finishWrite(tx, id, dto);
+      const coffee = await this.finishWrite(tx, id, dto);
+      // Past logs of this coffee now say something else about the owner's taste.
+      if (dto.format !== undefined || dto.attributes !== undefined) {
+        await this.coffeeDna.recalculate(tx, userId);
+      }
+      return coffee;
     });
   }
 
