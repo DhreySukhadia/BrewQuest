@@ -55,6 +55,19 @@ function badRequest(code: string, message: string): APIError {
   return new APIError('BAD_REQUEST', { code, message });
 }
 
+export function usernameTakenError(): APIError {
+  return new APIError('UNPROCESSABLE_ENTITY', {
+    code: 'USERNAME_IS_ALREADY_TAKEN',
+    message: 'Username is already taken. Please try another.',
+  });
+}
+
+/**
+ * Marks new-user data whose username was generated, holding the text it was generated from. A
+ * symbol, so request input can never set it and it is never written to the database.
+ */
+export const GENERATED_USERNAME_SEED = Symbol('generatedUsernameSeed');
+
 function readName(value: unknown, field: string, required: boolean): string | null {
   if (value === undefined || value === null) {
     if (required) throw badRequest('MISSING_FIELD', `${field} is required`);
@@ -78,11 +91,15 @@ function readName(value: unknown, field: string, required: boolean): string | nu
  * Computes the BrewQuest-specific fields for a user about to be created.
  * Runs inside Better Auth's `databaseHooks.user.create.before`.
  */
-export async function prepareNewUser(user: Record<string, unknown>, isTaken: IsUsernameTaken) {
+export async function prepareNewUser(
+  user: Record<string, unknown>,
+  isTaken: IsUsernameTaken,
+): Promise<{ firstName: string; lastName: string | null; username: string; name: string }> {
   const firstName = readName(user.firstName, 'firstName', true) as string;
   const lastName = readName(user.lastName, 'lastName', false);
 
   let username: string;
+  let generatedFrom: string | undefined;
   if (user.username !== undefined && user.username !== null && user.username !== '') {
     const requested =
       typeof user.username === 'string' ? normalizeRequestedUsername(user.username) : null;
@@ -93,14 +110,12 @@ export async function prepareNewUser(user: Record<string, unknown>, isTaken: IsU
       );
     }
     if (await isTaken(requested)) {
-      throw new APIError('UNPROCESSABLE_ENTITY', {
-        code: 'USERNAME_IS_ALREADY_TAKEN',
-        message: 'Username is already taken. Please try another.',
-      });
+      throw usernameTakenError();
     }
     username = requested;
   } else {
     username = await generateUniqueUsername(firstName, isTaken);
+    generatedFrom = firstName;
   }
 
   return {
@@ -108,6 +123,7 @@ export async function prepareNewUser(user: Record<string, unknown>, isTaken: IsU
     lastName,
     username,
     name: lastName ? `${firstName} ${lastName}` : firstName,
+    ...(generatedFrom !== undefined ? { [GENERATED_USERNAME_SEED]: generatedFrom } : {}),
   };
 }
 
@@ -178,10 +194,7 @@ export async function prepareUpdatedUser(
 
     if (requested !== currentUser.username) {
       if (await isTaken(requested)) {
-        throw new APIError('UNPROCESSABLE_ENTITY', {
-          code: 'USERNAME_IS_ALREADY_TAKEN',
-          message: 'Username is already taken. Please try another.',
-        });
+        throw usernameTakenError();
       }
       username = requested;
     } else {

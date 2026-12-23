@@ -10,6 +10,7 @@ import {
   prepareUpdatedUser,
   userAdditionalFields,
 } from './auth-user';
+import { withUsernameConflictHandling } from './username-conflict-adapter';
 import { APIError } from 'better-auth/api';
 
 const isUsernameTaken = async (username: string) =>
@@ -19,9 +20,10 @@ const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
 export const auth = betterAuth({
-  database: prismaAdapter(prisma, {
-    provider: 'postgresql',
-  }),
+  database: withUsernameConflictHandling(
+    prismaAdapter(prisma, { provider: 'postgresql' }),
+    isUsernameTaken,
+  ),
   emailAndPassword: {
     enabled: true,
   },
