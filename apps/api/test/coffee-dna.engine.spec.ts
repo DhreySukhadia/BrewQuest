@@ -277,6 +277,20 @@ describe('describeDna', () => {
     });
   });
 
+  it('returns the saved likes and dislikes, or empty lists', () => {
+    const answered = profile('EXPLORER', undefined, {
+      liked: ['Berry', 'Chocolate'],
+      disliked: ['Bright'],
+    });
+    const view = describeDna(answered, attributes);
+    assert.deepStrictEqual(view.likedAttributeIds, ['Berry', 'Chocolate']);
+    assert.deepStrictEqual(view.dislikedAttributeIds, ['Bright']);
+
+    const unanswered = describeDna(profile('BEGINNER'), attributes);
+    assert.deepStrictEqual(unanswered.likedAttributeIds, []);
+    assert.deepStrictEqual(unanswered.dislikedAttributeIds, []);
+  });
+
   it('follows the approved stages', () => {
     assert.deepStrictEqual([0, 1, 4, 5, 14, 15].map(stageOf), [
       'BASELINE',

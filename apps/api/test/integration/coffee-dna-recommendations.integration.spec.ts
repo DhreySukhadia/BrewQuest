@@ -22,6 +22,8 @@ interface DnaBody {
   persona: string;
   logCount: number;
   onboardedAt: string | null;
+  likedAttributeIds: string[];
+  dislikedAttributeIds: string[];
   dimensions: {
     category: string;
     liking: number | null;
@@ -181,6 +183,7 @@ describe('Coffee DNA and recommendations (live PostgreSQL)', () => {
       [before.stage, before.persona, before.logCount, before.dimensions.length],
       ['BASELINE', 'BEGINNER', 0, 8],
     );
+    assert.deepStrictEqual([before.likedAttributeIds, before.dislikedAttributeIds], [[], []]);
     await log(user, ATTIKAN, 5, { brewMethod: 'POUR_OVER' });
 
     const dna = await getDna(user);
@@ -284,6 +287,8 @@ describe('Coffee DNA and recommendations (live PostgreSQL)', () => {
     assert.strictEqual(updated.status, 200);
     assert.strictEqual(updated.body.persona, 'EXPLORER');
     assert.ok(updated.body.onboardedAt);
+    assert.deepStrictEqual(updated.body.likedAttributeIds, [Berry]);
+    assert.deepStrictEqual(updated.body.dislikedAttributeIds, [Chocolate]);
     assert.strictEqual(scoreOf(updated.body, 'Berry'), 80); // prior +0.6
     assert.strictEqual(scoreOf(updated.body, 'Chocolate'), undefined); // (-1.2 + 0.9) / 2.9 < 0
     assert.deepStrictEqual(await getDna(user), updated.body);
@@ -295,6 +300,10 @@ describe('Coffee DNA and recommendations (live PostgreSQL)', () => {
     // A PUT replaces the answers, but keeps when they were first given.
     const cleared = await setPreferences(user, 'BEGINNER');
     assert.strictEqual(scoreOf(cleared.body, 'Chocolate'), 76);
+    assert.deepStrictEqual(
+      [cleared.body.likedAttributeIds, cleared.body.dislikedAttributeIds],
+      [[], []],
+    );
     assert.strictEqual(cleared.body.onboardedAt, updated.body.onboardedAt);
   });
 

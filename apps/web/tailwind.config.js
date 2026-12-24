@@ -69,8 +69,8 @@ module.exports = {
         'coffee-brown': 'hsl(var(--coffee-brown) / <alpha-value>)',
       },
       fontFamily: {
-        sans: ['var(--font-sans)', 'Hanken Grotesk', 'system-ui', 'sans-serif'],
-        display: ['var(--font-display)', 'EB Garamond', 'Georgia', 'serif'],
+        sans: ['var(--font-sans)', 'Quicksand', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'Fraunces', 'Georgia', 'serif'],
       },
       fontSize: {
         // Stitch editorial type scale (named tokens alongside the default scale)

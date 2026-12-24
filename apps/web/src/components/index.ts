@@ -7,6 +7,7 @@ export * from './ui/avatar';
 export * from './ui/card';
 export * from './ui/modal';
 export * from './ui/section-header';
+export * from './layout/app-shell';
 export * from './layout/navbar';
 export * from './layout/site-footer';
 

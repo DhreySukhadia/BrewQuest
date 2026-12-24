@@ -1,9 +1,8 @@
-/**
- * Recommendations feature module domain type definitions placeholder.
- */
-export interface RecommendationResult {
-  id: string;
-  coffeeId: string;
-  matchScore: number;
-  reasoning: string;
-}
+export type {
+  RecommendationBasis,
+  RecommendationPick,
+  RecommendationReason,
+  RecommendationReasonCode,
+  RecommendationsResponse,
+  StretchRecommendation,
+} from '@/lib/api/types';

@@ -1,8 +1,15 @@
-/**
- * User profile feature module domain type definitions placeholder.
- */
-export interface UserProfile {
-  id: string;
-  preferredRoast: string[];
-  preferredBrewMethods: string[];
-}
+export type {
+  CoffeeDnaDimension,
+  CoffeeDnaResponse,
+  CoffeeDnaStage,
+  CoffeeDnaTopAttribute,
+  ExperienceTier,
+  PassportBadgeCode,
+  PassportBadgeProgress,
+  PassportCard,
+  PassportCardLevel,
+  PassportResponse,
+  PassportRoasterStamp,
+  UpdateCoffeePreferencesInput,
+  UserProfile,
+} from '@/lib/api/types';

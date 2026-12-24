@@ -198,6 +198,9 @@ export function describeDna(profile: TasteProfile, attributes: DnaAttribute[]) {
     persona: profile.persona,
     logCount: snapshot.logCount,
     onboardedAt: profile.onboardedAt,
+    /** Their saved answers, so an edit form can start from them: a PUT replaces both lists. */
+    likedAttributeIds: profile.likedAttributeIds,
+    dislikedAttributeIds: profile.dislikedAttributeIds,
     dimensions: Object.values(AttributeCategory).map((category) => {
       const known = attributes
         .filter((attribute) => attribute.category === category)

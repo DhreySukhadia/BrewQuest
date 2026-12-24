@@ -1,9 +1,20 @@
-/**
- * Coffees feature module domain type definitions placeholder.
- */
-export interface CoffeeItem {
-  id: string;
-  name: string;
-  roaster: string;
-  roastLevel: string;
-}
+export type {
+  Attribute,
+  AttributeCategory,
+  Coffee,
+  CoffeeAttributeRelation,
+  CoffeeAttributeSummary,
+  CoffeeFormat,
+  CoffeePickerItem,
+  CoffeeReviewStatus,
+  CoffeeSearchSort,
+  CoffeeSource,
+  CoffeeWithAttributes,
+  CreateCoffeeInput,
+  CreateCustomCoffeeInput,
+  Paginated,
+  Roaster,
+  RoasterSummary,
+  SearchCoffeesQuery,
+  UpdateCustomCoffeeInput,
+} from '@/lib/api/types';
