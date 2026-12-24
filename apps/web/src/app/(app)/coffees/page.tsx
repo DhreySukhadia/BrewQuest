@@ -1,16 +1,17 @@
+import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
+import { LoadingState } from '@/components';
+import { CoffeeDiscoverView } from '@/features/coffees/components/coffee-discover-view';
 
 export const metadata: Metadata = {
-  title: 'Coffee Explorer | BrewQuest',
+  title: 'Discover Coffees | BrewQuest',
+  description: 'Search verified whole-bean, ground, and instant coffees across roasters and tasting notes.',
 };
 
 export default function CoffeesExplorerPage() {
   return (
-    <div className="space-y-4">
-      <h1 className="font-display text-foreground text-3xl font-bold">Coffee Explorer</h1>
-      <p className="text-muted-foreground">
-        Browse roast origins, flavor profiles, and roaster catalogs.
-      </p>
-    </div>
+    <Suspense fallback={<LoadingState variant="cards" count={6} label="Loading coffee shelf" />}>
+      <CoffeeDiscoverView />
+    </Suspense>
   );
 }
