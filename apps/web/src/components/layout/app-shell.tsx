@@ -1,10 +1,14 @@
 'use client';
 
 import React, { useEffect, useId, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { authClient } from '@/lib/auth-client';
 import { cn } from '@/lib/utils';
+import { useToast } from '../feedback/toast';
+import { buttonVariants } from '../ui/button-variants';
+import { CloseIcon, MenuIcon } from '../ui/icons';
 
 const APP_NAV_LINKS = [
   { label: 'Dashboard', href: '/dashboard' },
@@ -14,17 +18,42 @@ const APP_NAV_LINKS = [
   { label: 'Profile', href: '/profile' },
 ] as const;
 
+const SETTINGS_LINK = { label: 'Settings', href: '/settings' } as const;
+
+const focusRing =
+  'focus-visible:ring-ring rounded-sm focus-visible:outline-none focus-visible:ring-2';
+
 function isRouteActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function DesktopLink({ label, href, active }: { label: string; href: string; active: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'text-body-md relative inline-flex h-11 items-center font-medium transition-colors',
+        focusRing,
+        active ? 'text-primary' : 'text-muted-foreground hover:text-primary',
+      )}
+    >
+      {label}
+      {active ? (
+        <span aria-hidden className="bg-caramel absolute inset-x-0 bottom-1.5 h-0.5" />
+      ) : null}
+    </Link>
+  );
+}
+
 /**
- * Authenticated BrewQuest editorial shell: warm parchment canvas, understated navigation,
- * and a live Better Auth sign-out control.
+ * Frame of the signed-in app: header, navigation and sign out, on the same cream surface and
+ * grid as the public pages. Must be inside `ToastProvider`.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { toast } = useToast();
   const menuId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -38,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setIsOpen(false);
     };
-    const desktop = window.matchMedia('(min-width: 768px)');
+    const desktop = window.matchMedia('(min-width: 1024px)');
     const onResize = () => desktop.matches && setIsOpen(false);
     window.addEventListener('keydown', onKeyDown);
     desktop.addEventListener('change', onResize);
@@ -51,56 +80,67 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
-    try {
-      await authClient.signOut();
-    } finally {
+    const signedOut = await authClient.signOut().then(
+      ({ error }) => !error,
+      () => false,
+    );
+    if (signedOut) {
       router.replace('/login');
       router.refresh();
+      return;
     }
+    // The session cookie is still there, so /login would only send them back to the dashboard.
+    setSigningOut(false);
+    toast({
+      variant: 'error',
+      title: 'We couldn’t sign you out',
+      description: 'Check your connection and try again.',
+    });
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F1EA] text-[#2B1D14]">
-      <header className="sticky top-0 z-40 border-b border-[#5A3924]/15 bg-[#F7F1EA]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-18 max-w-6xl items-center justify-between px-5 md:px-10">
+    <div className="bg-background text-foreground flex min-h-screen flex-col">
+      <a
+        href="#content"
+        className="bg-primary-container text-primary-foreground text-body-md sr-only z-50 rounded-sm px-4 py-3 font-medium focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
+
+      <header className="bg-background/95 border-border/70 sticky top-0 z-40 border-b backdrop-blur-md">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 md:px-12">
           <Link
             href="/dashboard"
-            className="font-display text-headline-sm tracking-tight text-[#2B1D14] transition-opacity hover:opacity-80"
+            className={cn(
+              'font-display text-headline-sm text-primary flex h-11 items-center gap-3 font-normal tracking-tight transition-opacity hover:opacity-80',
+              focusRing,
+            )}
           >
+            <Image
+              src="/brand/brewquest-mark.png"
+              alt=""
+              width={208}
+              height={352}
+              sizes="24px"
+              priority
+              className="h-10 w-auto"
+            />
             BrewQuest
           </Link>
 
-          <nav aria-label="Application" className="hidden items-center gap-7 md:flex">
-            {APP_NAV_LINKS.map((link) => {
-              const active = isRouteActive(pathname, link.href);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'relative py-1 text-sm font-medium transition-colors',
-                    active ? 'text-[#2B1D14]' : 'text-[#5A3924]/75 hover:text-[#2B1D14]',
-                  )}
-                >
-                  {link.label}
-                  {active ? (
-                    <span
-                      aria-hidden
-                      className="absolute inset-x-0 -bottom-1 h-[2px] rounded-full bg-[#B88646]"
-                    />
-                  ) : null}
-                </Link>
-              );
-            })}
+          <nav aria-label="Main" className="hidden items-center gap-8 lg:flex">
+            {APP_NAV_LINKS.map((link) => (
+              <DesktopLink key={link.href} {...link} active={isRouteActive(pathname, link.href)} />
+            ))}
           </nav>
 
-          <div className="hidden items-center gap-4 md:flex">
+          <div className="hidden items-center gap-6 lg:flex">
+            <DesktopLink {...SETTINGS_LINK} active={isRouteActive(pathname, SETTINGS_LINK.href)} />
             <button
               type="button"
               onClick={handleSignOut}
               disabled={signingOut}
-              className="rounded-sm bg-[#EFE5D8] px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-[#5A3924] transition-colors hover:bg-[#5A3924] hover:text-[#F7F1EA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B88646] disabled:cursor-not-allowed disabled:opacity-60"
+              className={buttonVariants({ variant: 'outline' })}
             >
               {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
@@ -108,50 +148,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <button
             type="button"
-            className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-sm text-[#2B1D14] transition-colors hover:bg-[#EFE5D8] md:hidden"
+            className={cn(
+              'text-primary hover:bg-secondary -mr-2 inline-flex h-11 w-11 items-center justify-center transition-colors lg:hidden',
+              focusRing,
+            )}
             aria-expanded={isOpen}
             aria-controls={menuId}
             aria-label={isOpen ? 'Close menu' : 'Open menu'}
             onClick={() => setIsOpen((open) => !open)}
           >
-            <svg
-              className="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              aria-hidden
-            >
-              {isOpen ? (
-                <path strokeLinecap="round" strokeWidth={1.5} d="M6 6l12 12M18 6L6 18" />
-              ) : (
-                <path strokeLinecap="round" strokeWidth={1.5} d="M4 7h16M4 12h16M4 17h16" />
-              )}
-            </svg>
+            {isOpen ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
           </button>
         </div>
 
         <div
           id={menuId}
           hidden={!isOpen}
-          className="border-t border-[#5A3924]/15 bg-[#EFE5D8]/70 md:hidden"
+          className="border-border/70 bg-background max-h-[calc(100dvh-5rem)] overflow-y-auto border-t lg:hidden"
         >
-          <nav aria-label="Mobile application" className="flex flex-col px-5 py-4">
-            {APP_NAV_LINKS.map((link) => {
-              const active = isRouteActive(pathname, link.href);
+          <nav aria-label="Main" className="flex flex-col px-5 pb-6 pt-2 md:px-12">
+            {[...APP_NAV_LINKS, SETTINGS_LINK].map(({ label, href }) => {
+              const active = isRouteActive(pathname, href);
               return (
                 <Link
-                  key={link.href}
-                  href={link.href}
+                  key={href}
+                  href={href}
                   aria-current={active ? 'page' : undefined}
                   onClick={() => setIsOpen(false)}
                   className={cn(
-                    'flex items-center justify-between border-b border-[#5A3924]/10 py-3.5 text-sm font-medium transition-colors',
-                    active ? 'text-[#2B1D14]' : 'text-[#5A3924]/80 hover:text-[#2B1D14]',
+                    'border-border/60 text-body-lg flex min-h-12 items-center justify-between border-b py-3 font-medium transition-colors',
+                    focusRing,
+                    // Square, so the hairline under each row stays straight.
+                    'rounded-none',
+                    active ? 'text-primary' : 'text-muted-foreground hover:text-primary',
                   )}
                 >
-                  <span>{link.label}</span>
+                  {label}
                   {active ? (
-                    <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#B88646]" />
+                    <span aria-hidden className="bg-caramel h-1.5 w-1.5 rounded-full" />
                   ) : null}
                 </Link>
               );
@@ -160,7 +194,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={handleSignOut}
               disabled={signingOut}
-              className="mt-4 w-full rounded-sm bg-[#2B1D14] px-4 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-[#F7F1EA] transition-colors hover:bg-[#5A3924] disabled:cursor-not-allowed disabled:opacity-60"
+              className={buttonVariants({ variant: 'outline', size: 'lg', className: 'mt-6' })}
             >
               {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
@@ -168,7 +202,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 md:px-10 md:py-12">
+      <main
+        id="content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-7xl flex-1 px-5 py-10 outline-none md:px-12 md:py-14"
+      >
         {children}
       </main>
     </div>

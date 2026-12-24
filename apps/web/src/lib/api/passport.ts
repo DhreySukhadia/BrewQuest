@@ -1,6 +1,6 @@
-import { apiClient } from '../api-client';
+import { apiClient, type RequestOptions } from '../api-client';
 import type { PassportResponse } from './types';
 
 export const passportApi = {
-  get: () => apiClient<PassportResponse>('/passport'),
+  get: (options?: RequestOptions) => apiClient<PassportResponse>('/passport', options),
 };

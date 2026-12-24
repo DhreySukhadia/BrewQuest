@@ -4,75 +4,55 @@ import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
 
 export interface AvatarProps extends React.HTMLAttributes<HTMLDivElement> {
-  src?: string;
-  alt?: string;
-  name?: string;
+  /** Used for the initials, and as the picture's alternative text. */
+  name: string;
+  src?: string | null;
   size?: 'sm' | 'md' | 'lg' | 'xl';
-  isOnline?: boolean;
 }
 
-export function Avatar({
-  src,
-  alt = 'Avatar',
-  name,
-  size = 'md',
-  isOnline,
-  className,
-  ...props
-}: AvatarProps) {
-  const [imageError, setImageError] = useState(false);
+const SIZES = {
+  sm: 'h-8 w-8 text-body-sm',
+  md: 'h-10 w-10 text-body-md',
+  lg: 'h-14 w-14 text-title-lg',
+  xl: 'h-20 w-20 text-headline-sm',
+};
 
-  const getInitials = (str?: string) => {
-    if (!str) return '?';
-    const parts = str.trim().split(' ');
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    }
-    return str.substring(0, 2).toUpperCase();
-  };
+function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).slice(0, 2);
+  return words.map((word) => Array.from(word)[0] ?? '').join('') || '?';
+}
 
-  const sizes = {
-    sm: 'h-8 w-8 text-xs',
-    md: 'h-10 w-10 text-sm',
-    lg: 'h-12 w-12 text-base',
-    xl: 'h-16 w-16 text-lg',
-  };
-
-  const statusDotSizes = {
-    sm: 'h-2 w-2 border',
-    md: 'h-2.5 w-2.5 border-2',
-    lg: 'h-3 w-3 border-2',
-    xl: 'h-4 w-4 border-2',
-  };
+/** A person's picture, or their initials when there is none or it fails to load. */
+export function Avatar({ src, name, size = 'md', className, ...props }: AvatarProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   return (
-    <div className="relative inline-block select-none" {...props}>
-      <div
-        className={cn(
-          'border-border bg-muted text-muted-foreground relative flex items-center justify-center overflow-hidden rounded-full border font-semibold uppercase',
-          sizes[size],
-          className,
-        )}
-      >
-        {src && !imageError ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={src}
-            alt={alt || name || 'User avatar'}
-            onError={() => setImageError(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <span>{getInitials(name)}</span>
-        )}
-      </div>
-      {isOnline !== undefined && (
-        <span
-          className={cn(
-            'border-background absolute bottom-0 right-0 rounded-full bg-emerald-500',
-            statusDotSizes[size],
-          )}
+    <div
+      className={cn(
+        'border-border bg-secondary text-accent font-display flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full border font-normal uppercase',
+        SIZES[size],
+        className,
+      )}
+      {...props}
+    >
+      {src && src !== failedSrc ? (
+        // Profile pictures come from any host (e.g. Google), which next/image would need listed.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          // On a server-rendered page the picture can fail before React is there to hear `onError`.
+          ref={(image) => {
+            if (image?.complete && image.naturalWidth === 0) setFailedSrc(src);
+          }}
+          src={src}
+          alt={name}
+          onError={() => setFailedSrc(src)}
+          className="h-full w-full object-cover"
         />
+      ) : (
+        <>
+          <span className="sr-only">{name}</span>
+          <span aria-hidden>{initialsOf(name)}</span>
+        </>
       )}
     </div>
   );

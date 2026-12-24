@@ -1,4 +1,4 @@
-import { apiClient } from '../api-client';
+import { apiClient, type RequestOptions } from '../api-client';
 import { buildQueryString } from './query';
 import type {
   Coffee,
@@ -13,12 +13,13 @@ import type {
 } from './types';
 
 export const coffeesApi = {
-  list: () => apiClient<Coffee[]>('/coffees'),
-  getById: (id: string) => apiClient<Coffee>(`/coffees/${encodeURIComponent(id)}`),
-  listByRoaster: (roasterId: string) =>
-    apiClient<Coffee[]>(`/coffees/roaster/${encodeURIComponent(roasterId)}`),
-  getAttributes: (id: string) =>
-    apiClient<CoffeeAttributeRelation[]>(`/coffees/${encodeURIComponent(id)}/attributes`),
+  list: (options?: RequestOptions) => apiClient<Coffee[]>('/coffees', options),
+  getById: (id: string, options?: RequestOptions) =>
+    apiClient<Coffee>(`/coffees/${encodeURIComponent(id)}`, options),
+  listByRoaster: (roasterId: string, options?: RequestOptions) =>
+    apiClient<Coffee[]>(`/coffees/roaster/${encodeURIComponent(roasterId)}`, options),
+  getAttributes: (id: string, options?: RequestOptions) =>
+    apiClient<CoffeeAttributeRelation[]>(`/coffees/${encodeURIComponent(id)}/attributes`, options),
   create: (input: CreateCoffeeInput) =>
     apiClient<Coffee>('/coffees', { method: 'POST', body: input }),
   review: (id: string, input: ReviewCoffeeInput) =>
@@ -29,12 +30,13 @@ export const coffeesApi = {
 };
 
 export const customCoffeesApi = {
-  list: (params?: PaginationParams) =>
+  list: (params?: PaginationParams, options?: RequestOptions) =>
     apiClient<Paginated<CoffeeWithAttributes>>(
       `/custom-coffees${buildQueryString(params ? { ...params } : undefined)}`,
+      options,
     ),
-  getById: (id: string) =>
-    apiClient<CoffeeWithAttributes>(`/custom-coffees/${encodeURIComponent(id)}`),
+  getById: (id: string, options?: RequestOptions) =>
+    apiClient<CoffeeWithAttributes>(`/custom-coffees/${encodeURIComponent(id)}`, options),
   create: (input: CreateCustomCoffeeInput) =>
     apiClient<CoffeeWithAttributes>('/custom-coffees', { method: 'POST', body: input }),
   update: (id: string, input: UpdateCustomCoffeeInput) =>

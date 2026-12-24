@@ -132,6 +132,14 @@ module.exports = {
         raised: '0 8px 24px -4px rgba(43, 29, 20, 0.06), 0 2px 6px -1px rgba(43, 29, 20, 0.04)',
         overlay: '0 24px 48px -12px rgba(43, 29, 20, 0.12), 0 4px 12px -2px rgba(43, 29, 20, 0.05)',
       },
+      keyframes: {
+        'fade-in': { from: { opacity: '0' } },
+        'rise-in': { from: { opacity: '0', transform: 'translate3d(0, 12px, 0)' } },
+      },
+      animation: {
+        'fade-in': 'fade-in 200ms ease-out both',
+        'rise-in': 'rise-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both',
+      },
       spacing: {
         18: '4.5rem',
         22: '5.5rem',

@@ -1,4 +1,4 @@
-import { apiClient } from '../api-client';
+import { apiClient, type RequestOptions } from '../api-client';
 import { buildQueryString } from './query';
 import type {
   BrewLog,
@@ -10,11 +10,13 @@ import type {
 } from './types';
 
 export const brewLogsApi = {
-  list: (query?: BrewLogsQuery) =>
+  list: (query?: BrewLogsQuery, options?: RequestOptions) =>
     apiClient<Paginated<BrewLog>>(
       `/brew-logs${buildQueryString(query ? { ...query } : undefined)}`,
+      options,
     ),
-  getById: (id: string) => apiClient<BrewLog>(`/brew-logs/${encodeURIComponent(id)}`),
+  getById: (id: string, options?: RequestOptions) =>
+    apiClient<BrewLog>(`/brew-logs/${encodeURIComponent(id)}`, options),
   create: (input: CreateBrewLogInput) =>
     apiClient<BrewLogWriteResult>('/brew-logs', { method: 'POST', body: input }),
   update: (id: string, input: UpdateBrewLogInput) =>

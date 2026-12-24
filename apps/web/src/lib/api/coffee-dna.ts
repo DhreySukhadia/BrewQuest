@@ -1,8 +1,8 @@
-import { apiClient } from '../api-client';
+import { apiClient, type RequestOptions } from '../api-client';
 import type { CoffeeDnaResponse, UpdateCoffeePreferencesInput } from './types';
 
 export const coffeeDnaApi = {
-  get: () => apiClient<CoffeeDnaResponse>('/coffee-dna'),
+  get: (options?: RequestOptions) => apiClient<CoffeeDnaResponse>('/coffee-dna', options),
   updatePreferences: (input: UpdateCoffeePreferencesInput) =>
     apiClient<CoffeeDnaResponse>('/coffee-dna/preferences', {
       method: 'PUT',

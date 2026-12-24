@@ -19,9 +19,20 @@ export class ApiError extends Error {
   }
 }
 
+/** The request never got an answer: offline, the API is down, or the browser blocked it. */
+export class NetworkError extends Error {
+  constructor(cause: unknown) {
+    super('Could not reach the BrewQuest API', { cause });
+    this.name = 'NetworkError';
+  }
+}
+
 export interface ApiClientOptions extends Omit<RequestInit, 'body'> {
   body?: BodyInit | object | null;
 }
+
+/** What callers of the read functions in `lib/api` may pass, e.g. to cancel a request. */
+export type RequestOptions = Pick<ApiClientOptions, 'signal'>;
 
 function extractErrorMessage(payload: unknown, fallback: string): string {
   if (!payload || typeof payload !== 'object') {
@@ -85,6 +96,9 @@ export async function apiClient<T>(endpoint: string, options?: ApiClientOptions)
     credentials: 'include',
     headers,
     ...(body !== undefined ? { body } : {}),
+  }).catch((error: unknown) => {
+    // A cancelled request is not a failure to report, so it keeps its own error.
+    throw restOptions.signal?.aborted ? error : new NetworkError(error);
   });
 
   if (response.status === 401) {

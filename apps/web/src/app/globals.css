@@ -31,7 +31,7 @@
     --accent-foreground: 0 0% 100%; /* on-secondary */
     --accent-container: 22 100% 85%; /* secondary-container #FFCDB0 */
 
-    --outline: 21 7% 47%; /* outline #80756F (metadata labels) */
+    --outline: 21 9% 38%; /* #6A5F59 metadata labels: Stitch's #80756F is below 4.5:1 on cream */
 
     --destructive: 0 75% 42%; /* error #BA1A1A */
     --destructive-foreground: 0 0% 100%;
@@ -119,20 +119,6 @@
 
 /* Custom Design System Utility Classes */
 @layer utilities {
-  .glass-card {
-    background: rgba(255, 255, 255, 0.75);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(221, 212, 200, 0.5);
-  }
-
-  .dark .glass-card {
-    background: rgba(35, 24, 19, 0.75);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(62, 44, 36, 0.5);
-  }
-
   .shadow-coffee {
     box-shadow: 0 10px 30px -10px rgba(126, 63, 31, 0.15);
   }

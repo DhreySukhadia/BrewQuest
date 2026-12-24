@@ -1,122 +1,167 @@
-import React from 'react';
-import { cn } from '@/lib/utils';
+'use client';
 
-export interface ToastProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: 'info' | 'success' | 'warning' | 'error';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { cn } from '@/lib/utils';
+import { CloseIcon, SealIcon } from '../ui/icons';
+
+/** `unlock` celebrates a new Passport card, level or badge. */
+export type ToastVariant = 'info' | 'success' | 'error' | 'unlock';
+
+export interface ToastOptions {
   title: string;
   description?: string;
-  onDismiss?: () => void;
+  variant?: ToastVariant;
+  /** Small line above an `unlock` title. */
+  eyebrow?: string;
+  /** Milliseconds on screen. 0 keeps it until dismissed, which is the default for errors. */
+  duration?: number;
 }
 
-export function Toast({
-  variant = 'info',
-  title,
-  description,
-  onDismiss,
-  className,
-  ...props
-}: ToastProps) {
-  const variants = {
-    info: 'border-blue-500/20 bg-blue-500/10 text-blue-900 dark:text-blue-200',
-    success: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200',
-    warning: 'border-amber-500/20 bg-amber-500/10 text-amber-900 dark:text-amber-200',
-    error: 'border-destructive/20 bg-destructive/10 text-destructive',
-  };
+export interface ToastContextValue {
+  /** Shows a toast and returns its id. */
+  toast: (options: ToastOptions) => number;
+  dismiss: (id: number) => void;
+}
 
-  const icons = {
-    info: (
-      <svg
-        className="h-5 w-5 shrink-0 text-blue-500"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-        />
-      </svg>
-    ),
-    success: (
-      <svg
-        className="h-5 w-5 shrink-0 text-emerald-500"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-        />
-      </svg>
-    ),
-    warning: (
-      <svg
-        className="h-5 w-5 shrink-0 text-amber-500"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-        />
-      </svg>
-    ),
-    error: (
-      <svg
-        className="text-destructive h-5 w-5 shrink-0"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-        />
-      </svg>
-    ),
-  };
+interface ToastItem extends ToastOptions {
+  id: number;
+}
+
+const DURATIONS: Record<ToastVariant, number> = {
+  info: 6000,
+  success: 6000,
+  error: 0,
+  unlock: 9000,
+};
+const MAX_VISIBLE = 4;
+
+const ToastContext = createContext<ToastContextValue | null>(null);
+
+export function useToast(): ToastContextValue {
+  const context = useContext(ToastContext);
+  if (!context) throw new Error('useToast must be used inside <ToastProvider>');
+  return context;
+}
+
+let nextId = 1;
+
+export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const [items, setItems] = useState<ToastItem[]>([]);
+
+  const dismiss = useCallback((id: number) => {
+    setItems((current) => current.filter((item) => item.id !== id));
+  }, []);
+  const toast = useCallback((options: ToastOptions) => {
+    const id = nextId++;
+    setItems((current) => [...current, { ...options, id }].slice(-MAX_VISIBLE));
+    return id;
+  }, []);
+  const value = useMemo(() => ({ toast, dismiss }), [toast, dismiss]);
+
+  const render = (isError: boolean) =>
+    items
+      .filter(({ variant }) => (variant === 'error') === isError)
+      .map((item) => <Toast key={item.id} {...item} onDismiss={dismiss} />);
 
   return (
+    <ToastContext.Provider value={value}>
+      {children}
+      <section
+        aria-label="Notifications"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col gap-3 p-5 sm:left-auto sm:w-[26rem]"
+      >
+        {/* Both regions are always there: screen readers only announce changes to known ones. */}
+        <div aria-live="polite" className="flex flex-col gap-3">
+          {render(false)}
+        </div>
+        <div aria-live="assertive" className="flex flex-col gap-3">
+          {render(true)}
+        </div>
+      </section>
+    </ToastContext.Provider>
+  );
+}
+
+const RULES: Record<ToastVariant, string> = {
+  info: 'border-l-caramel',
+  success: 'border-l-accent',
+  error: 'border-l-destructive',
+  unlock: 'border-l-caramel',
+};
+
+function Toast({
+  id,
+  title,
+  description,
+  variant = 'info',
+  eyebrow = 'Added to your Passport',
+  duration = DURATIONS[variant],
+  onDismiss,
+}: ToastItem & { onDismiss: (id: number) => void }) {
+  // Reading with the mouse or keyboard on the toast stops the clock; leaving starts it again.
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
+
+  useEffect(() => {
+    if (paused || duration <= 0) return;
+    const timer = setTimeout(() => onDismiss(id), duration);
+    return () => clearTimeout(timer);
+  }, [paused, duration, id, onDismiss]);
+
+  const unlock = variant === 'unlock';
+  return (
     <div
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       className={cn(
-        'flex items-start gap-3 rounded-xl border p-4 shadow-lg backdrop-blur-md transition-all duration-200',
-        variants[variant],
-        className,
+        'shadow-overlay motion-safe:animate-rise-in pointer-events-auto flex items-start gap-4 rounded-lg border border-l-2 py-4 pl-5 pr-2',
+        unlock
+          ? 'bg-primary-container text-primary-foreground border-transparent'
+          : 'bg-popover text-popover-foreground border-border',
+        RULES[variant],
       )}
-      role="alert"
-      {...props}
     >
-      {icons[variant]}
-      <div className="flex-1 space-y-0.5">
-        <h4 className="text-sm font-semibold leading-none">{title}</h4>
-        {description && <p className="text-xs leading-normal opacity-90">{description}</p>}
-      </div>
-      {onDismiss && (
-        <button
-          onClick={onDismiss}
-          className="rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
-          aria-label="Dismiss toast"
+      {unlock ? <SealIcon className="text-accent-container mt-0.5 h-9 w-9" /> : null}
+      <div className="min-w-0 flex-1 py-0.5">
+        {unlock ? (
+          <p className="text-label-sm text-accent-container mb-1.5 uppercase">{eyebrow}</p>
+        ) : null}
+        <p
+          className={cn(
+            'break-words',
+            unlock ? 'font-display text-headline-sm font-normal' : 'text-title-md',
+            variant === 'error' && 'text-destructive',
+          )}
         >
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M6 18L18 6M6 6l12 12"
-            />
-          </svg>
-        </button>
-      )}
+          {title}
+        </p>
+        {description ? (
+          <p
+            className={cn(
+              'text-body-md mt-1 break-words',
+              unlock ? 'text-primary-foreground/80' : 'text-muted-foreground',
+            )}
+          >
+            {description}
+          </p>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        aria-label={`Dismiss: ${title}`}
+        onClick={() => onDismiss(id)}
+        className={cn(
+          '-my-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2',
+          unlock
+            ? 'text-primary-foreground/80 hover:text-primary-foreground focus-visible:ring-accent-container'
+            : 'text-muted-foreground hover:text-foreground focus-visible:ring-ring',
+        )}
+      >
+        <CloseIcon />
+      </button>
     </div>
   );
 }

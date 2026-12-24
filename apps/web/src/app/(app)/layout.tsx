@@ -1,6 +1,10 @@
 import React from 'react';
-import { AppShell } from '@/components';
+import { AppShell, ToastProvider } from '@/components';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+  return (
+    <ToastProvider>
+      <AppShell>{children}</AppShell>
+    </ToastProvider>
+  );
 }

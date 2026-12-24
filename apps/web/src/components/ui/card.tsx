@@ -2,38 +2,42 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: 'default' | 'outline' | 'glass' | 'interactive';
+  /**
+   * `default` is soft parchment. `featured` (crisp white, soft shadow) and `dark` (espresso) are
+   * for one panel on a page at most.
+   */
+  variant?: 'default' | 'outline' | 'featured' | 'dark';
 }
 
-export function Card({ className, variant = 'default', children, ...props }: CardProps) {
-  const variants = {
-    default: 'border border-border bg-card text-card-foreground shadow-sm',
-    outline: 'border border-border bg-transparent text-foreground',
-    glass: 'glass-card shadow-coffee text-card-foreground',
-    interactive:
-      'border border-border bg-card text-card-foreground shadow-sm transition-all duration-300 hover:border-primary/40 hover:shadow-coffee hover:-translate-y-0.5 cursor-pointer',
-  };
+const VARIANTS = {
+  default: 'border-border bg-card text-card-foreground',
+  outline: 'border-border text-foreground bg-transparent',
+  featured: 'border-border bg-popover text-popover-foreground shadow-raised',
+  dark: 'bg-primary-container text-primary-foreground border-transparent',
+};
 
+export function Card({ className, variant = 'default', ...props }: CardProps) {
   return (
-    <div className={cn('overflow-hidden rounded-xl', variants[variant], className)} {...props}>
-      {children}
-    </div>
+    <div
+      className={cn('overflow-hidden rounded-lg border', VARIANTS[variant], className)}
+      {...props}
+    />
   );
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col space-y-1.5 p-6', className)} {...props} />;
+  return <div className={cn('flex flex-col gap-2 p-6', className)} {...props} />;
 }
 
-export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
+export function CardTitle({
+  className,
+  children,
+  ...props
+}: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3
-      className={cn(
-        'font-display text-foreground text-xl font-bold leading-none tracking-tight',
-        className,
-      )}
-      {...props}
-    />
+    <h3 className={cn('font-display text-headline-sm font-normal', className)} {...props}>
+      {children}
+    </h3>
   );
 }
 
@@ -41,9 +45,7 @@ export function CardDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return (
-    <p className={cn('text-muted-foreground text-sm leading-relaxed', className)} {...props} />
-  );
+  return <p className={cn('text-body-md opacity-85', className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -53,7 +55,7 @@ export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDi
 export function CardFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('border-border/40 mt-auto flex items-center border-t p-6 pt-0', className)}
+      className={cn('border-border/60 mt-auto flex items-center gap-3 border-t p-6', className)}
       {...props}
     />
   );

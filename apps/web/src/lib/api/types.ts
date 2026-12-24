@@ -10,14 +10,7 @@ export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'DELETED';
 export type ExperienceTier = 'BEGINNER' | 'INSTANT_LOVER' | 'EXPLORER' | 'ENTHUSIAST';
 
 export type AttributeCategory =
-  | 'FLAVOR'
-  | 'AROMA'
-  | 'BODY'
-  | 'ACIDITY'
-  | 'SWEETNESS'
-  | 'BITTERNESS'
-  | 'FINISH'
-  | 'OTHER';
+  'FLAVOR' | 'AROMA' | 'BODY' | 'ACIDITY' | 'SWEETNESS' | 'BITTERNESS' | 'FINISH' | 'OTHER';
 
 export type CoffeeSource = 'OFFICIAL' | 'COMMUNITY' | 'USER_CUSTOM';
 
