@@ -1,16 +1,17 @@
+import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
+import { LoadingState } from '@/components';
+import { BrewLogView } from '@/features/brew-log/components/brew-log-view';
 
 export const metadata: Metadata = {
   title: 'Brew Log | BrewQuest',
+  description: 'Log a coffee, look back through your journal and keep your private coffees.',
 };
 
 export default function BrewLogPage() {
   return (
-    <div className="space-y-4">
-      <h1 className="font-display text-foreground text-3xl font-bold">Brew Log</h1>
-      <p className="text-muted-foreground">
-        Track brewing parameters, grind sizes, brew times, and tasting ratings.
-      </p>
-    </div>
+    <Suspense fallback={<LoadingState variant="rows" label="Loading your brew log" />}>
+      <BrewLogView />
+    </Suspense>
   );
 }

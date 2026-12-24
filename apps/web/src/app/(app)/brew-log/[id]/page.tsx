@@ -1,14 +1,12 @@
 import type { Metadata } from 'next';
+import { BrewLogDetailView } from '@/features/brew-log/components/brew-log-detail-view';
 
 export const metadata: Metadata = {
   title: 'Brew Log Entry | BrewQuest',
+  description: 'One cup from your brew journal: rating, notes and recipe.',
 };
 
 export default function BrewLogDetailPage({ params }: { params: { id: string } }) {
-  return (
-    <div className="space-y-4">
-      <h1 className="font-display text-foreground text-3xl font-bold">Brew Entry Details</h1>
-      <p className="text-muted-foreground">Brew log entry ID: {params.id}</p>
-    </div>
-  );
+  // Keyed, so nothing from one entry is left behind on the next.
+  return <BrewLogDetailView key={params.id} logId={params.id} />;
 }
