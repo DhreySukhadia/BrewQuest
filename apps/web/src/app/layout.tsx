@@ -21,6 +21,7 @@ export const metadata: Metadata = {
   title: 'BrewQuest — Personal Coffee Companion',
   description:
     'Discover coffee roasts, record your brews, and grow a taste profile shaped around your palate.',
+  icons: { icon: '/brand/brewquest-mark.png' },
 };
 
 export default function RootLayout({

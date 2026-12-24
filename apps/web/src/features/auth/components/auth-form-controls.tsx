@@ -86,7 +86,7 @@ export const AuthField = React.forwardRef<HTMLInputElement, AuthFieldProps>(func
           aria-invalid={error ? true : undefined}
           aria-describedby={describedByIds}
           className={cn(
-            'text-body-md text-foreground placeholder:text-muted-foreground/50 bg-secondary/80 border-border/70 hover:border-outline/60 focus:bg-popover h-[3.25rem] w-full rounded-sm border-b px-4 outline-none transition-colors duration-200',
+            'text-body-md text-foreground placeholder:text-outline bg-secondary/80 border-border/70 hover:border-outline/60 focus:bg-popover h-[3.25rem] w-full rounded-sm border-b px-4 outline-none transition-colors duration-200',
             action && 'pr-12',
             className,
           )}
@@ -332,7 +332,14 @@ export function AuthCheckbox({
  */
 export const isGoogleSignInEnabled = process.env.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED === 'true';
 
-export function SocialSignIn({ callbackPath }: { callbackPath: string }) {
+export function SocialSignIn({
+  callbackPath,
+  newAccountPath,
+}: {
+  callbackPath: string;
+  /** Where to go instead when Google sign-in creates the account. */
+  newAccountPath?: string;
+}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -346,6 +353,7 @@ export function SocialSignIn({ callbackPath }: { callbackPath: string }) {
       authClient.signIn.social({
         provider: 'google',
         callbackURL: callbackPath,
+        ...(newAccountPath ? { newUserCallbackURL: newAccountPath } : {}),
       }),
     );
     if (authError) {

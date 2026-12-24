@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { markStartupComplete } from './startup-signal';
 
@@ -24,11 +24,38 @@ const REDUCED_FADE_MS = 300;
 const RING_RADIUS = 42;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
-/**
- * Module scope survives client-side navigation but resets on a full page load, so the intro
- * plays once per load — never on re-renders or route transitions back to this layout.
- */
+/** Set once the intro has started, so it plays once per browser session (tab), not per load. */
+const SEEN_KEY = 'brewquest:startup-seen';
+
+/** Covers client-side navigation, and a whole page load when sessionStorage is unavailable. */
 let hasPlayed = false;
+
+function hasSeenStartup() {
+  if (hasPlayed) return true;
+  try {
+    return window.sessionStorage.getItem(SEEN_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberStartup() {
+  hasPlayed = true;
+  try {
+    window.sessionStorage.setItem(SEEN_KEY, '1');
+  } catch {
+    // Storage blocked: `hasPlayed` still covers this page load.
+  }
+}
+
+/**
+ * The server can't know whether the intro has been seen, so it always sends the overlay. This runs
+ * as the HTML is parsed, before the overlay can paint, and lets CSS hide it on a refresh.
+ */
+const HIDE_IF_SEEN_SCRIPT = `try{if(sessionStorage.getItem('${SEEN_KEY}')!==null)document.documentElement.dataset.startup='seen'}catch(e){}`;
+
+/** Layout effects don't run on the server, where React would warn about them. */
+const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 type Phase = 'loading' | 'opening' | 'done';
 
@@ -45,17 +72,26 @@ const easeInOutSine = (t: number) => 0.5 - Math.cos(Math.PI * t) / 2;
  * a panel), so the panel transforms cannot move the loader.
  */
 export function StartupAnimation() {
-  const [skip] = useState(() => hasPlayed);
-  const [phase, setPhase] = useState<Phase>(skip ? 'done' : 'loading');
+  // The first render has to match the server's, so sessionStorage is only read after it.
+  const [phase, setPhase] = useState<Phase>(() => (hasPlayed ? 'done' : 'loading'));
+  /** Decided once per mount: null until then. */
+  const skipRef = useRef<boolean | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<SVGCircleElement>(null);
   const percentRef = useRef<HTMLSpanElement>(null);
 
+  // Before paint, so a skipped intro never shows, whether the page was refreshed or navigated to.
+  useBrowserLayoutEffect(() => {
+    if (skipRef.current !== null) return;
+    skipRef.current = hasSeenStartup();
+    if (skipRef.current) setPhase('done');
+  }, []);
+
   useEffect(() => {
-    if (skip) return;
-    hasPlayed = true;
+    if (skipRef.current) return;
+    rememberStartup();
 
     const timers: number[] = [];
     let frame = 0;
@@ -124,7 +160,7 @@ export function StartupAnimation() {
       overlay?.removeEventListener('wheel', blockScroll);
       overlay?.removeEventListener('touchmove', blockScroll);
     };
-  }, [skip]);
+  }, []);
 
   // Tell waiting components (e.g. the landing intro) the page is now fully uncovered.
   useEffect(() => {
@@ -138,96 +174,99 @@ export function StartupAnimation() {
   const doorTransition = `transform ${DOOR_MS}ms ${DOOR_EASE}`;
 
   return (
-    <div
-      ref={overlayRef}
-      data-startup-overlay
-      aria-hidden="true"
-      className="startup-failsafe fixed inset-0 z-[100] overflow-hidden"
-      style={{
-        pointerEvents: opening ? 'none' : 'auto',
-        opacity: reducedMotion && opening ? 0 : 1,
-        transition: reducedMotion ? `opacity ${REDUCED_FADE_MS}ms ease` : undefined,
-      }}
-    >
-      {/* Without JavaScript the intro can't run, so never let it cover the page. */}
-      <noscript
-        dangerouslySetInnerHTML={{
-          __html: '<style>[data-startup-overlay]{display:none!important}</style>',
-        }}
-      />
-
-      {/* The door: the loader's background while loading, then the reveal. Each half overlaps the
-          centre by 1px so no seam of the page shows through on odd viewport heights. Transforms
-          are vertical only (translate3d keeps them on the compositor). */}
+    <>
+      <script dangerouslySetInnerHTML={{ __html: HIDE_IF_SEEN_SCRIPT }} />
       <div
-        className="bg-parchment absolute inset-x-0 top-0 h-[calc(50%+1px)] will-change-transform"
+        ref={overlayRef}
+        data-startup-overlay
+        aria-hidden="true"
+        className="startup-failsafe fixed inset-0 z-[100] overflow-hidden"
         style={{
-          transform: doorsOpen ? 'translate3d(0, -100%, 0)' : 'translate3d(0, 0, 0)',
-          transition: doorTransition,
-        }}
-      />
-      <div
-        className="bg-espresso absolute inset-x-0 bottom-0 h-[calc(50%+1px)] will-change-transform"
-        style={{
-          transform: doorsOpen ? 'translate3d(0, 100%, 0)' : 'translate3d(0, 0, 0)',
-          transition: doorTransition,
-        }}
-      />
-
-      {/* Bean loader — transparent layer above both panels, pinned to the viewport centre.
-          It is a sibling of the panels, so their transforms never move it. */}
-      <div
-        className="absolute inset-0 flex flex-col items-center justify-center"
-        style={{
-          opacity: doorsOpen ? 0 : 1,
-          transition: `opacity ${LOADER_FADE_MS}ms ease ${LOADER_FADE_DELAY_MS}ms`,
+          pointerEvents: opening ? 'none' : 'auto',
+          opacity: reducedMotion && opening ? 0 : 1,
+          transition: reducedMotion ? `opacity ${REDUCED_FADE_MS}ms ease` : undefined,
         }}
       >
-        <div className="relative aspect-square w-[min(40vw,10rem)]">
-          <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90">
-            <circle
-              cx="50"
-              cy="50"
-              r={RING_RADIUS}
-              fill="none"
-              strokeWidth="1"
-              className="stroke-coffee-brown"
-            />
-            <circle
-              ref={ringRef}
-              cx="50"
-              cy="50"
-              r={RING_RADIUS}
-              fill="none"
-              strokeWidth="1.25"
-              strokeLinecap="round"
-              strokeDasharray={RING_CIRCUMFERENCE}
-              strokeDashoffset={RING_CIRCUMFERENCE}
-              className="stroke-caramel"
-            />
-          </svg>
-          {!imageFailed && (
-            <Image
-              src="/brand/startup-beans.png"
-              alt=""
-              width={880}
-              height={742}
-              priority
-              sizes="(min-width: 640px) 9rem, 33vw"
-              onError={() => setImageFailed(true)}
-              className="absolute left-1/2 top-1/2 h-auto w-[55%] -translate-x-1/2 -translate-y-1/2 select-none"
-              draggable={false}
-            />
-          )}
-          {/* Positioned out of flow so the ring and beans sit at the exact viewport centre. */}
-          <span
-            ref={percentRef}
-            className="text-label-lg text-parchment/60 absolute left-1/2 top-full mt-4 -translate-x-1/2 font-sans tabular-nums"
-          >
-            0%
-          </span>
+        {/* Without JavaScript the intro can't run, so never let it cover the page. */}
+        <noscript
+          dangerouslySetInnerHTML={{
+            __html: '<style>[data-startup-overlay]{display:none!important}</style>',
+          }}
+        />
+
+        {/* The door: the loader's background while loading, then the reveal. Each half overlaps the
+          centre by 1px so no seam of the page shows through on odd viewport heights. Transforms
+          are vertical only (translate3d keeps them on the compositor). */}
+        <div
+          className="bg-parchment absolute inset-x-0 top-0 h-[calc(50%+1px)] will-change-transform"
+          style={{
+            transform: doorsOpen ? 'translate3d(0, -100%, 0)' : 'translate3d(0, 0, 0)',
+            transition: doorTransition,
+          }}
+        />
+        <div
+          className="bg-espresso absolute inset-x-0 bottom-0 h-[calc(50%+1px)] will-change-transform"
+          style={{
+            transform: doorsOpen ? 'translate3d(0, 100%, 0)' : 'translate3d(0, 0, 0)',
+            transition: doorTransition,
+          }}
+        />
+
+        {/* Bean loader — transparent layer above both panels, pinned to the viewport centre.
+          It is a sibling of the panels, so their transforms never move it. */}
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center"
+          style={{
+            opacity: doorsOpen ? 0 : 1,
+            transition: `opacity ${LOADER_FADE_MS}ms ease ${LOADER_FADE_DELAY_MS}ms`,
+          }}
+        >
+          <div className="relative aspect-square w-[min(40vw,10rem)]">
+            <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90">
+              <circle
+                cx="50"
+                cy="50"
+                r={RING_RADIUS}
+                fill="none"
+                strokeWidth="1"
+                className="stroke-coffee-brown"
+              />
+              <circle
+                ref={ringRef}
+                cx="50"
+                cy="50"
+                r={RING_RADIUS}
+                fill="none"
+                strokeWidth="1.25"
+                strokeLinecap="round"
+                strokeDasharray={RING_CIRCUMFERENCE}
+                strokeDashoffset={RING_CIRCUMFERENCE}
+                className="stroke-caramel"
+              />
+            </svg>
+            {!imageFailed && (
+              <Image
+                src="/brand/startup-beans.png"
+                alt=""
+                width={880}
+                height={742}
+                priority
+                sizes="(min-width: 640px) 9rem, 33vw"
+                onError={() => setImageFailed(true)}
+                className="absolute left-1/2 top-1/2 h-auto w-[55%] -translate-x-1/2 -translate-y-1/2 select-none"
+                draggable={false}
+              />
+            )}
+            {/* Positioned out of flow so the ring and beans sit at the exact viewport centre. */}
+            <span
+              ref={percentRef}
+              className="text-label-lg text-parchment/60 absolute left-1/2 top-full mt-4 -translate-x-1/2 font-sans tabular-nums"
+            >
+              0%
+            </span>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

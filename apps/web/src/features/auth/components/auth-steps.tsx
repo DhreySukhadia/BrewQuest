@@ -20,7 +20,7 @@ export function AuthSteps({ current }: { current: 1 | 2 | 3 | 4 }) {
               aria-current={isCurrent ? 'step' : undefined}
               className={cn(isCurrent ? 'text-foreground font-medium' : 'text-outline')}
             >
-              <span className={cn('mr-1.5', isCurrent ? 'text-caramel' : 'text-outline/70')}>
+              <span className={cn('mr-1.5', isCurrent ? 'text-primary' : 'text-outline')}>
                 {String(step).padStart(2, '0')}
               </span>
               {label}

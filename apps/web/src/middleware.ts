@@ -16,7 +16,7 @@ const PUBLIC_ROUTES = [
 ];
 
 export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const isPublicRoute = PUBLIC_ROUTES.some(
     (route) => pathname === route || pathname.startsWith('/api/auth'),
   );
@@ -28,7 +28,7 @@ export function middleware(request: NextRequest) {
   // Redirect unauthenticated user accessing protected route to login
   if (!isPublicRoute && !sessionToken) {
     const loginUrl = new URL('/login', request.url);
-    loginUrl.searchParams.set('callbackUrl', pathname);
+    loginUrl.searchParams.set('callbackUrl', pathname + search);
     return NextResponse.redirect(loginUrl);
   }
 

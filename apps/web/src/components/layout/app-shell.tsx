@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useId, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { authClient } from '@/lib/auth-client';
@@ -112,19 +111,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link
             href="/dashboard"
             className={cn(
-              'font-display text-headline-sm text-primary flex h-11 items-center gap-3 font-normal tracking-tight transition-opacity hover:opacity-80',
+              'font-display text-headline-sm text-primary flex h-11 items-center font-normal tracking-tight transition-opacity hover:opacity-80',
               focusRing,
             )}
           >
-            <Image
-              src="/brand/brewquest-mark.png"
-              alt=""
-              width={208}
-              height={352}
-              sizes="24px"
-              priority
-              className="h-10 w-auto"
-            />
             BrewQuest
           </Link>
 

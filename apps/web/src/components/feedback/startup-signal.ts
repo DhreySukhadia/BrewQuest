@@ -2,11 +2,11 @@
  * Completion signal for the startup animation.
  *
  * `StartupAnimation` marks itself complete once its overlay has gone (or immediately when it is
- * skipped because it already played during this page load). Anything that must not start until
+ * skipped because it already played during this browser session). Anything that must not start until
  * the page is actually visible — e.g. the landing intro — subscribes with `onStartupComplete`.
  *
- * Module scope matches the animation's own "once per full page load" rule: it survives client-side
- * navigation and resets on reload.
+ * Module scope: the signal survives client-side navigation and resets on reload, when the animation
+ * plays or skips again.
  */
 
 let complete = false;

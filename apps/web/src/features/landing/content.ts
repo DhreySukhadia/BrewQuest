@@ -279,10 +279,10 @@ export const coffeePersonas: CoffeePersona[] = [
 ];
 
 export const passportContent = {
-  status: 'Coming soon',
+  status: 'Now in BrewQuest',
   description:
-    'A future BrewQuest experience: a beautiful, personal record of every origin you have tasted and every coffee that became part of your story.',
-  /** Illustrative stamps for the teaser only. */
+    'A beautiful, personal record of every coffee that became part of your story. Log a brew to collect its verified coffee card, gather a stamp from each roaster you meet, and earn ten milestone badges along the way.',
+  /** Illustrative entries for the landing page only. */
   stamps: [
     { origin: 'Ethiopia', region: 'Guji', label: 'First natural' },
     { origin: 'Colombia', region: 'Huila', label: 'Daily favourite' },

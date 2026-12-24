@@ -6,14 +6,14 @@ import { SectionIntro } from './section-intro';
 
 const tilt = ['-rotate-2', 'rotate-1', '-rotate-1', 'rotate-2', 'rotate-0', '-rotate-2'];
 
-/** Section 08 — Coffee Passport teaser (future experience; presentational only). */
+/** Section 08 — Coffee Passport teaser (presentational; the live one is at /passport). */
 export function CoffeePassportTeaser() {
   return (
     <section id="passport" aria-labelledby="passport-title" className="bg-card scroll-mt-20">
       <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-16 px-5 py-24 md:px-12 lg:grid-cols-12 lg:gap-8 lg:py-32">
         <div className="lg:col-span-5">
           <p className="bg-accent-container text-label-sm text-primary mb-6 inline-flex rounded-sm px-2.5 py-1 uppercase">
-            {passportContent.status} · A future BrewQuest experience
+            {passportContent.status} · Fills as you brew
           </p>
           <SectionIntro
             id="passport-title"
@@ -59,7 +59,7 @@ export function CoffeePassportTeaser() {
             </ul>
           </div>
           <figcaption className="text-body-sm text-outline mt-4">
-            Illustrative teaser. The Coffee Passport is not yet available.
+            Illustrative entries. Yours fills with the coffees, roasters and badges you collect.
           </figcaption>
         </figure>
       </div>

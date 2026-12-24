@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { authClient } from '@/lib/auth-client';
 import { cn } from '@/lib/utils';
 import { authErrorMessage, FEATURE_DISABLED_CODES, guardAuthCall } from '../lib/auth-errors';
-import { DEFAULT_SIGNED_IN_PATH } from '../lib/redirects';
+import { NEW_ACCOUNT_PATH } from '../lib/redirects';
 import {
   readVerificationSend,
   saveVerificationSend,
@@ -78,12 +78,12 @@ function Envelope() {
   );
 }
 
-/** Sign-up step two of three, as the page's single overline. */
+/** Sign-up step two of four (see `AuthSteps`), as the page's single overline. */
 function StepMarker() {
   return (
     <p className="text-label-sm text-accent inline-flex items-center gap-2 uppercase">
       <span aria-hidden className="bg-accent h-1.5 w-1.5 rounded-full" />
-      Step 2 of 3 · Verify
+      Step 2 of 4 · Verify
     </p>
   );
 }
@@ -265,8 +265,8 @@ export function VerifyEmailPanel({ linkError }: { linkError: string | null }) {
 
       <div className={cn(styles.rise, 'mt-10 w-full max-w-xs space-y-3')} style={delay(240)}>
         {verified || status === 'unavailable' ? (
-          <Link href={DEFAULT_SIGNED_IN_PATH} className={primaryClass}>
-            Continue to BrewQuest
+          <Link href={NEW_ACCOUNT_PATH} className={primaryClass}>
+            Set up your taste profile
             <ArrowRightIcon className={arrowClass} />
           </Link>
         ) : null}

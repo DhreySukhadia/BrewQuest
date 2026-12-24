@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authClient } from '@/lib/auth-client';
 import { authErrorMessage, FEATURE_DISABLED_CODES, guardAuthCall } from '../lib/auth-errors';
-import { DEFAULT_SIGNED_IN_PATH } from '../lib/redirects';
+import { DEFAULT_SIGNED_IN_PATH, NEW_ACCOUNT_PATH } from '../lib/redirects';
 import {
   PASSWORD_MIN_LENGTH,
   splitFullName,
@@ -241,7 +241,7 @@ export function RegisterForm() {
         </AuthSubmitButton>
       </form>
 
-      <SocialSignIn callbackPath={DEFAULT_SIGNED_IN_PATH} />
+      <SocialSignIn callbackPath={DEFAULT_SIGNED_IN_PATH} newAccountPath={NEW_ACCOUNT_PATH} />
 
       <p className="text-body-md text-muted-foreground border-t pt-6">
         Already exploring?{' '}
