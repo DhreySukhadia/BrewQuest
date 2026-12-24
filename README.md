@@ -1,183 +1,117 @@
-# BrewQuest - Production-Ready Monorepo Foundation
+# BrewQuest
 
-BrewQuest is an AI-powered coffee recommendation platform engineered for enterprise scalability, type safety, and maintainability. This repository houses the foundation architecture built as a **PNPM Workspace Monorepo**, separating the frontend application, backend service, and shared database package.
+**Inclusive coffee discovery, tasting journal, and Coffee DNA personalization.**
+
+BrewQuest helps coffee drinkers understand what they enjoy — without gatekeeping. Whether you stir an everyday instant coffee before work or dial in a single-origin pour-over on weekends, instant, ground, and whole-bean coffees are treated as first-class equals. Log your cups, collect roaster stamps and milestone badges in your Coffee Passport, and watch your 8-dimension Coffee DNA adapt into plain-English, explainable recommendations.
 
 ---
 
-## 🏛️ Monorepo Architecture & Enterprise Folder Structure
+## V1 Feature Highlights
 
-```
+- **Verified Coffee Catalogue & `pg_trgm` Search (`/coffees`):** Browse verified specialty roasters and approachable instant coffee brands with PostgreSQL trigram (`pg_trgm`) prefix and accent-insensitive matching, multi-facet format/roaster/flavour filtering, and clean pagination.
+- **Private Custom Coffees (`/coffees/custom/[id]`):** Add your own beans, blends, or instant jars (`USER_CUSTOM`, owner-only) so every cup you drink can be logged without leaking private entries into the public catalog.
+- **Brew Log & Tasting Journal (`/brew-log`, `/brew-log/[id]`):** Log any coffee across 10 brew methods — including **Instant**, **South Indian Filter**, **Café Order**, **Espresso**, **Pour-Over**, **French Press**, **Moka Pot**, **AeroPress**, **Cold Brew**, and **Other** — with a 1–5 rating and optional recipe/tasting notes.
+- **Coffee Passport (`/passport`):** Automatically earn collectible coffee cards progressing through `DISCOVERED` (1 brew), `FAMILIAR` (5 brews), and `SIGNATURE` (20 brews), tactile roaster completion stamps, and 10 reversible milestone badges backed by real Postgres transactions.
+- **Per-User Coffee DNA (`/profile`, `/onboarding`):** An 8-dimension deterministic taste engine (`BODY`, `ACIDITY`, `SWEETNESS`, `BITTERNESS`, `FLAVOR`, `AROMA`, `FINISH`, `OTHER`) combining onboarding priors with recency weighting, repeat dampening, and habitual method tracking.
+- **Persona-Aware Explainable Recommendations (`/dashboard`):** Tailored suggestions across four personas (`BEGINNER`, `INSTANT_LOVER`, `EXPLORER`, `ENTHUSIAST`) paired with human-readable `reasons[]` (*"Why this?"*) and an optional stretch pick introducing unfamiliar flavour notes.
+
+---
+
+## Architecture & Tech Stack
+
+BrewQuest is organized as a `pnpm` workspace monorepo (`pnpm@9.12.3`, Node.js `>=20`):
+
+| Workspace | Stack | Responsibility |
+|---|---|---|
+| `apps/web` | Next.js `14.2`, React `18`, Tailwind CSS `3.4`, TypeScript `5.6` | Editorial App Router UI, Better Auth `/api/auth/*` proxy, typed API client |
+| `apps/api` | NestJS `10.4`, Better Auth `1.x`, `class-validator`, TypeScript `5.6` | REST API, session/role guards, Coffee DNA scoring, search, recommendations |
+| `packages/db` | Prisma `5.22`, PostgreSQL `18` (`pg_trgm`) | Shared Prisma schema, migrations, compiled CJS runtime client, idempotent seed |
+| `packages/config-typescript` & `packages/eslint-config` | Shared tooling | Unified strict `tsconfig` presets and ESLint rules |
+
+```text
 BrewQuest/
 ├── apps/
-│   ├── web/                         # Frontend Application (Next.js 14+ App Router)
-│   │   ├── src/
-│   │   │   ├── app/                 # Next.js App Router routes & page shells
-│   │   │   │   ├── (auth)/          # Authentication route group (Login, Register)
-│   │   │   │   ├── (dashboard)/     # Authenticated application route group
-│   │   │   │   ├── api/             # Next.js API Route Handlers (Auth Proxy)
-│   │   │   │   ├── globals.css      # Global CSS with Tailwind directives
-│   │   │   │   ├── layout.tsx       # Root html/body layout wrapper
-│   │   │   │   └── page.tsx         # Root landing placeholder
-│   │   │   ├── components/          # Global presentation components & UI library
-│   │   │   │   ├── ui/              # Reusable design system primitives (Button, Input, Card)
-│   │   │   │   ├── layout/          # Structural page components (Navbar, Sidebar, Footer)
-│   │   │   │   └── feedback/        # Loaders, toasts, skeletons, error boundaries
-│   │   │   ├── features/            # Feature-based / Domain-driven modules
-│   │   │   │   ├── auth/            # Authentication domain components, hooks, services, types
-│   │   │   │   ├── coffees/         # Coffee catalog domain components, hooks, services, types
-│   │   │   │   ├── recommendations/ # AI engine domain components, hooks, services, types
-│   │   │   │   └── user-profile/    # User preferences domain components, hooks, services, types
-│   │   │   ├── hooks/               # Global cross-cutting custom hooks
-│   │   │   ├── lib/                 # Infrastructure & client instances (api-client, auth-client, utils)
-│   │   │   ├── providers/           # React Context Providers (AppProvider, Theme, Query)
-│   │   │   └── types/               # Global shared frontend TypeScript interfaces
-│   │   ├── .env.example            # Next.js environment configuration template
-│   │   ├── .eslintrc.js            # ESLint config extending monorepo preset
-│   │   ├── next.config.mjs         # Next.js build & transpilation settings
-│   │   ├── package.json            # Dependencies & scripts for web app
-│   │   ├── postcss.config.js       # PostCSS configuration for Tailwind CSS
-│   │   ├── tailwind.config.js      # Theme extensions & design tokens
-│   │   └── tsconfig.json           # TypeScript config extending shared preset
-│   │
-│   └── api/                        # Backend API Service (NestJS Framework)
-│       ├── src/
-│       │   ├── common/              # Cross-cutting concerns & shared infrastructure
-│       │   │   ├── decorators/      # Custom NestJS decorators (@CurrentUser)
-│       │   │   ├── dto/             # Shared pagination & response DTOs
-│       │   │   ├── exceptions/      # Base domain exception classes
-│       │   │   ├── filters/         # Global HTTP exception filters
-│       │   │   ├── guards/          # Auth & authorization guards
-│       │   │   ├── interceptors/    # Response transformation interceptors
-│       │   │   ├── middleware/      # HTTP request logging middleware
-│       │   │   └── pipes/           # Custom payload validation pipes
-│       │   ├── config/              # Type-safe environment configuration modules
-│       │   │   ├── app.config.ts    # Application & server port configuration
-│       │   │   ├── auth.config.ts   # Better Auth secret & URL configuration
-│       │   │   └── database.config.ts # Database connection schema configuration
-│       │   ├── lib/                 # Third-party SDK setup
-│       │   │   └── auth.ts          # Better Auth Server instance with Prisma adapter
-│       │   ├── modules/             # Encapsulated NestJS Feature Modules
-│       │   │   ├── auth/            # Auth controllers, services, DTOs & module
-│       │   │   ├── coffees/         # Coffee catalog controllers, services, DTOs & module
-│       │   │   ├── recommendations/ # AI recommendation controllers, services, DTOs & module
-│       │   │   └── users/           # User management controllers, services, DTOs & module
-│       │   ├── prisma/              # Global Prisma Client lifecycle service & module
-│       │   ├── app.module.ts        # Root NestJS application module
-│       │   └── main.ts              # Server bootstrap, CORS setup & middleware
-│       ├── .env.example            # NestJS environment configuration template
-│       ├── .eslintrc.js            # Backend ESLint configuration
-│       ├── nest-cli.json           # NestJS CLI build tool options
-│       ├── package.json            # NestJS dependencies & scripts
-│       ├── tsconfig.json           # NestJS TypeScript compilation settings
-│       └── tsconfig.build.json     # Production build inclusion scope
-│
+│   ├── api/                 # NestJS REST API & Better Auth server (port 4000)
+│   └── web/                 # Next.js App Router frontend (port 3000)
 ├── packages/
-│   ├── db/                         # Database Access Package (Prisma ORM)
-│   │   ├── prisma/
-│   │   │   └── schema.prisma       # PostgreSQL schema & Better Auth core models
-│   │   ├── src/
-│   │   │   └── index.ts            # Singleton PrismaClient instance & exports
-│   │   ├── package.json            # Database package definitions & scripts
-│   │   └── tsconfig.json           # DB package TypeScript configuration
-│   │
-│   ├── config-typescript/          # Shared TypeScript Base Configurations
-│   │   ├── base.json               # General strict TS options
-│   │   ├── nextjs.json             # TS options tailored for React/Next.js App Router
-│   │   ├── nestjs.json             # TS options tailored for NestJS decorators & Node
-│   │   └── package.json            # Package declaration
-│   │
-│   └── eslint-config/              # Shared ESLint Configuration Package
-│       ├── index.js                # Base ESLint rules for TypeScript & code style
-│       └── package.json            # Package declaration
-│
-├── .env.example                    # Monorepo master environment template
-├── .gitignore                      # Global Git ignore rules
-├── .prettierignore                 # Prettier format exclusion rules
-├── package.json                    # Root package configuration & monorepo scripts
-├── pnpm-workspace.yaml             # PNPM workspace package declarations
-├── prettier.config.js              # Unified code formatting configuration
-└── README.md                       # Platform documentation
+│   ├── db/                  # Prisma schema, migrations, compiled client, seed
+│   ├── config-typescript/   # Shared TypeScript configs
+│   └── eslint-config/       # Shared ESLint preset
+├── docker-compose.yml       # Local PostgreSQL 18 container (127.0.0.1:5434)
+└── package.json             # Monorepo scripts & pnpm@9.12.3 config
 ```
 
 ---
 
-## 📂 Detailed Folder Breakdown
+## Local Setup
 
-### Frontend (`apps/web/src`)
+### 1. Prerequisites
+- **Node.js** `20+` (with Corepack enabled: `corepack enable`)
+- **pnpm** `9.12.3` (via `corepack pnpm`)
+- **Docker Desktop** (for local PostgreSQL 18)
 
-- **`app/`**: Contains Next.js App Router page routes, layouts, and route handlers. Uses route groups like `(auth)` and `(dashboard)` to isolate layout behaviors without affecting URL paths.
-- **`components/`**: Houses global presentation components.
-  - **`components/ui/`**: Atomic, unstyled or base UI primitives (Buttons, Inputs, Cards, Modals).
-  - **`components/layout/`**: Page layout containers (Navbar, Sidebar, Footer).
-  - **`components/feedback/`**: Feedback primitives (Spinners, Skeletons, Alert Toasts).
-- **`features/`**: Feature-driven / Domain-driven modules (`auth`, `coffees`, `recommendations`, `user-profile`). Each domain module encapsulates its own:
-  - **`components/`**: Feature-specific React components.
-  - **`hooks/`**: Custom hooks for that domain.
-  - **`services/`**: API fetching logic related to the domain.
-  - **`types/`**: TypeScript interfaces and types specific to that domain.
-- **`hooks/`**: Global reusable React hooks shared across multiple features (e.g. `useMediaQuery`).
-- **`lib/`**: Infrastructure utilities and third-party SDK clients (`api-client.ts`, `auth-client.ts`, `utils.ts`).
-- **`providers/`**: React Context providers wrapping application state (Root `AppProvider`, Theme, Toast).
-- **`types/`**: Global TypeScript definitions shared across the frontend application.
+### 2. Start PostgreSQL 18
+```bash
+docker compose up -d
+docker compose ps   # Wait until brewquest-postgres reports healthy on 127.0.0.1:5434
+```
 
----
+### 3. Configure Environment Variables
+Copy each template file and fill in local values (never commit `.env` or `.env.local`):
 
-### Backend (`apps/api/src`)
+- **Database (`packages/db/.env`):** Copy `.env.example` to `packages/db/.env` (`DATABASE_URL="postgresql://brewquest:brewquest_dev_password@127.0.0.1:5434/brewquest?schema=public"`).
+- **Backend (`apps/api/.env`):** Copy `apps/api/.env.example` to `apps/api/.env` and generate a unique 32+ character `BETTER_AUTH_SECRET` (e.g., `openssl rand -base64 32`).
+- **Frontend (`apps/web/.env.local`):** Copy `apps/web/.env.example` to `apps/web/.env.local`.
 
-- **`common/`**: Cross-cutting concerns and reusable infrastructure layer.
-  - **`decorators/`**: Custom NestJS parameter and method decorators (`@CurrentUser`).
-  - **`dto/`**: Reusable request/response Data Transfer Objects (`PaginationDto`).
-  - **`exceptions/`**: Custom base domain exception classes (`DomainException`).
-  - **`filters/`**: Global exception filters formatting error responses (`GlobalHttpExceptionFilter`).
-  - **`guards/`**: Authentication and authorization guards (`AuthGuard`).
-  - **`interceptors/`**: Global interceptors transforming responses (`TransformInterceptor`).
-  - **`middleware/`**: Express/NestJS middlewares (`LoggerMiddleware`).
-  - **`pipes/`**: Request validation and payload transformation pipes (`CustomValidationPipe`).
-- **`config/`**: Type-safe configuration factories (`app.config.ts`, `auth.config.ts`, `database.config.ts`).
-- **`lib/`**: Third-party initialization modules (`auth.ts` for Better Auth server setup).
-- **`modules/`**: Modular domain features (`auth`, `coffees`, `recommendations`, `users`). Each module encapsulates:
-  - **`controllers/`**: HTTP route handlers parsing requests and returning responses.
-  - **`services/`**: Business logic implementations interacting with Prisma DB.
-  - **`dto/`**: Input validation and output serialization DTOs.
-  - **`*.module.ts`**: NestJS dependency injection manifest.
-- **`prisma/`**: Global database service module encapsulating `PrismaClient` lifecycle connection hooks.
+### 4. Install, Migrate, Build `@brewquest/db`, and Seed
+```bash
+corepack pnpm install
+corepack pnpm --filter @brewquest/db exec prisma migrate deploy
+corepack pnpm --filter @brewquest/db run build
+corepack pnpm --filter @brewquest/db run seed
+```
+The seed script is idempotent and populates starter specialty roasters, instant coffee brands, 26 sensory attributes across 8 categories, and 14 verified coffees.
 
----
+### 5. Run the Applications
+Run both services in development mode from the repo root:
+```bash
+corepack pnpm dev
+```
+Or start them individually:
+```bash
+# Terminal 1 — NestJS API (http://localhost:4000)
+corepack pnpm --filter @brewquest/api run start:dev
 
-## 🚀 Technology Stack Rationale
-
-1. **Frontend: Next.js (App Router)**: Server Components (RSC), automatic route optimization, streaming rendering, and SEO superiority.
-2. **Frontend: TypeScript**: Strict type-checking eliminating runtime errors and enabling safe refactoring.
-3. **Frontend: Tailwind CSS**: Utility-first styling with zero JS runtime overhead and custom theme token customization.
-4. **Backend: NestJS**: Modular, enterprise Node.js architecture with robust Dependency Injection (DI) ensuring testability as the application grows beyond 100+ files.
-5. **Database ORM: Prisma ORM**: Auto-generated type-safe queries directly derived from PostgreSQL schema definitions.
-6. **Database: PostgreSQL**: Enterprise relational database with spatial capabilities, JSON support, and ACID guarantees.
-7. **Authentication: Better Auth**: Modern, framework-agnostic session management with standard token and Prisma adapter support.
-8. **Monorepo: PNPM**: Fast, disk-space efficient package manager with clean workspace linking.
+# Terminal 2 — Next.js Web (http://localhost:3000)
+corepack pnpm --filter @brewquest/web run dev
+```
 
 ---
 
-## 🛠️ Getting Started & Commands
+## Testing & Quality Verification
 
 ```bash
-# Install all dependencies across monorepo
-pnpm install
+# Typecheck across all packages
+corepack pnpm --filter @brewquest/db exec tsc --noEmit
+corepack pnpm --filter @brewquest/api exec tsc --noEmit
+corepack pnpm --filter @brewquest/web exec tsc --noEmit
 
-# Generate Prisma Client
-pnpm run db:generate
+# Lint & full monorepo build
+corepack pnpm lint
+corepack pnpm build
 
-# Format code with Prettier
-pnpm run format
+# Backend unit tests (224 unit tests)
+corepack pnpm --filter @brewquest/api test
 
-# Verify formatting compliance
-pnpm run format:check
-
-# Run ESLint across all projects
-pnpm run lint
-
-# Build all applications and packages
-pnpm run build
-
-# Start parallel development servers
-pnpm run dev
+# Live PostgreSQL integration tests (62 integration tests; requires Docker Postgres on 127.0.0.1:5434)
+corepack pnpm --filter @brewquest/api run test:integration
 ```
+
+---
+
+## Roadmap (Post-V1)
+
+- **Beanii AI Chat:** Conversational tasting companion grounded in each user's Coffee DNA and brew journal.
+- **Analytics Pipeline:** Aggregate tasting trends and cohort insights beyond raw event collection.
+- **Admin Moderation UI:** Visual review workflow backing `PATCH /coffees/:id/review` for community coffee submissions.
+- **Email & OAuth Activation:** Transactional email verification/password reset delivery and live Google OAuth credentials.

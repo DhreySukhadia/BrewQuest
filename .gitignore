@@ -54,3 +54,6 @@ packages/db/prisma/*.db-journal
 # Turbo / Caches
 .turbo
 .cache
+
+# Local Stitch design reference screenshots
+docs/design_reference/all_reference_images/
